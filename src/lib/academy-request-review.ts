@@ -4,6 +4,7 @@ import { academyQuote, calendarDate, type AcademyPlan, type AcademyGroup } from 
 export const academyRequestReviewSchema = z.object({
   startDate: calendarDate,
   chargeEnrollment: z.boolean(),
+  chargePlus: z.boolean().default(true),
   revision: z.string().regex(/^[a-f0-9]{32}$/),
 })
 export type AcademyRequestReviewInput = z.infer<typeof academyRequestReviewSchema>
@@ -29,18 +30,19 @@ export type AcademyRequestReviewContext = {
   }
 }
 
-export function reviewedAcademyQuote(context: AcademyRequestReviewContext, startDate: string, chargeEnrollment: boolean) {
+export function reviewedAcademyQuote(context: AcademyRequestReviewContext, startDate: string, chargeEnrollment: boolean, chargePlus = true) {
   const d = context.request.academy_details
-  return academyQuote({ ...d.plan, enrollment_fee: chargeEnrollment && !context.fee_exempt ? d.plan.enrollment_fee : 0 }, startDate, !context.plus_recorded && d.quote.plus === 50)
+  return academyQuote({ ...d.plan, enrollment_fee: chargeEnrollment && !context.fee_exempt ? d.plan.enrollment_fee : 0 }, startDate, chargePlus && !context.plus_recorded && d.quote.plus === 50)
 }
 
 
 /** Retain the administrator's edits, but respect the refreshed season and fee exemption. */
-export function retainedAcademyReviewInput(context: AcademyRequestReviewContext, startDate: string, chargeEnrollment: boolean) {
+export function retainedAcademyReviewInput(context: AcademyRequestReviewContext, startDate: string, chargeEnrollment: boolean, chargePlus = true) {
   const d = context.request.academy_details
   const validDate = calendarDate.safeParse(startDate).success && startDate >= d.plan.season_start && startDate <= d.plan.season_end
   return {
     startDate: validDate ? startDate : d.start_date,
     chargeEnrollment: chargeEnrollment && !context.fee_exempt && d.plan.enrollment_fee > 0,
+    chargePlus: chargePlus && !context.plus_recorded && d.quote.plus === 50,
   }
 }

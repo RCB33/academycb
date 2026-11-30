@@ -38,6 +38,7 @@ create table public.billing_request_items(request_id uuid,payment_id uuid);
 \ir ../supabase/migrations/20261120090827_academy_payment_preferences.sql
 alter table enrollment_requests add column notes text, add column created_at timestamptz default now();
 \ir ../supabase/migrations/20261121154134_academy_request_review.sql
+\ir ../supabase/migrations/20261130171248_reviewed_plus_exemption.sql
 -- Run the actual approval function, receipt generator and quote protections.
 set local role authenticated;
 do $$
@@ -80,6 +81,14 @@ begin
  if (select count(*) from payments where child_id=c)<>6 or (select sum(amount) from payments where child_id=c)<>450 then raise exception 'Moved month total wrong';end if;
  if (select count(*) from payments where child_id=c and covered_month='2026-12' and amount=75)<>1 then raise exception 'December charged twice';end if;
  if not exists(select 1 from enrollment_requests where id=r and academy_details->'quote'->>'percent'='100') then raise exception 'Moved month percentage wrong';end if;
+ -- Administrative Plus exemption: independent fee, no fabricated paid receipt.
+ insert into enrollment_requests(service,child_name,birth_date,guardian_name,email,phone,academy_details)
+  values('academy','Plus already paid','2016-01-01','Fixture parent','plus-paid@example.invalid','600000000',jsonb_set(snapshot,'{quote,plus}','50')) returning id into r;
+ ctx:=academy_request_review_context(r);
+ perform accept_reviewed_academy_request(r,'2026-12-01',true,ctx->>'revision',false);
+ select academy_details into d from enrollment_requests where id=r;
+ if (d->'accepted'->>'first_total')::numeric<>105 or (d->'quote'->>'plus')::numeric<>0 or d->'admin_review'->>'plus_exemption_reason'<>'already_paid_confirmed_by_admin' or d->'admin_review'->'original_quote'->>'plus'<>'50' then raise exception 'Plus exemption or audit not retained';end if;
+ if exists(select 1 from payments where ref_id=(d->'accepted'->>'membership_id')::uuid and concept_code='plus') then raise exception 'Exempt Plus receipt created';end if;
  -- A previously known player: no matrícula, no duplicate ficha, immutable existing receipts.
  update academy_memberships set status='ended',end_date='2026-10-31' where child_id=c;
  update payments set status='cancelled' where child_id=c;
@@ -108,7 +117,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002'
 do $$begin
  begin perform academy_request_review_context(gen_random_uuid());raise exception 'Nonadmin review allowed';exception when others then if sqlerrm='Nonadmin review allowed' then raise;end if;end;
  begin perform accept_reviewed_academy_request(gen_random_uuid(),current_date,false,'x');raise exception 'Nonadmin acceptance allowed';exception when others then if sqlerrm='Nonadmin acceptance allowed' then raise;end if;end;
- if has_function_privilege('anon','public.academy_request_review_context(uuid)','execute') or has_function_privilege('anon','public.accept_reviewed_academy_request(uuid,date,boolean,text)','execute') then raise exception 'Public review allowed';end if;
+ if has_function_privilege('anon','public.academy_request_review_context(uuid)','execute') or has_function_privilege('anon','public.accept_reviewed_academy_request(uuid,date,boolean,text,boolean)','execute') then raise exception 'Public review allowed';end if;
 end $$;
 reset role;
 rollback;

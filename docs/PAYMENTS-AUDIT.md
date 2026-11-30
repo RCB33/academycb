@@ -1,3 +1,10 @@
+## Excluir un Plus ya pagado al revisar una plaza — 30 noviembre 2026
+
+- Nueva casilla «Cobrar Plan Plus · 50 €», visible cuando se solicitó Plus y situada junto a matrícula. Desmarcarla descuenta 50 € del primer total y explica «ya pagado; no se cobra». La protección automática para un Plus ya registrado se mantiene. Una actualización de revisión conserva la exclusión manual compatible.
+- La acción administrativa valida `chargePlus`; la aceptación atómica recalcula la cuota sin crear un recibo Plus cuando se excluye. Conserva la petición original, administrador, fecha y motivo `already_paid_confirmed_by_admin`. No crea un ingreso ficticio ni cambia recibos anteriores. El correo de bienvenida refleja el importe y la exclusión; no se enviaron correos reales durante las pruebas.
+- Migración `20261130171248_reviewed_plus_exemption` aplicada: SECURITY INVOKER, solo administración y sin ejecución anónima. Argumento opcional para compatibilidad con las pantallas anteriores durante el despliegue; validación de revisión, bloqueo e idempotencia conservados.
+- Pruebas de cálculo, acción, recuperación de revisión y correo correctas; TypeScript, lint de archivos afectados y compilación de producción correctos. PostgreSQL local verifica recibos, permisos, rollback, prorrateo y exclusión Plus. Prueba sobre esquema/RLS real con las cuatro combinaciones matrícula/Plus, cifras exactas y auditoría, revertida íntegramente. Sin llamadas a Stripe ni entregas de correo. Los 224 pagos conservan digest `cfd2b6439617a7bb9944d3cd82f54633` antes y después. Navegador no disponible en Work; no se afirma verificación visual interactiva.
+
 ## Separar verificación de inscripción y acceso al portal — 25 noviembre 2026
 
 - La cuenta Auth por sí sola ya no abre las rutas privadas `/portal/*`. Proxy y layout exigen correo verificado y tutor vinculado a un jugador; conservan jugadores históricos para consultar sus recibos. Las cuentas sin vínculo se redirigen a `/inscripcion/estado`, fuera del menú privado, para completar/consultar la solicitud. Se mantienen el acceso de trabajadores y la vista administrativa existente.

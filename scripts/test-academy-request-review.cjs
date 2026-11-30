@@ -30,6 +30,12 @@ function load(file) {
  assert.equal(q.first_total, 75); assert.equal(q.remaining[0].due_date, '2027-01-01'); assert.equal(q.remaining.length, 5)
  context.request.academy_details.quote.plus = 50
  assert.equal(reviewedAcademyQuote(context, '2027-02-01', true).first_total, 155)
+ assert.equal(reviewedAcademyQuote(context, '2027-02-01', false, false).first_total, 75, 'Already-paid Plus excluded from first payment')
+ assert.equal(reviewedAcademyQuote(context, '2027-02-01', true, false).first_total, 105, 'Plus exemption independent of matrícula')
+ assert.equal(retainedAcademyReviewInput(context, '2027-02-01', true, false).chargePlus, false, 'Refresh retains manual Plus exemption')
+ assert.equal(retainedAcademyReviewInput(context, '2027-02-01', true, true).chargePlus, true)
+ assert.equal(academyRequestReviewSchema.safeParse({startDate:'2027-02-01',chargeEnrollment:false,chargePlus:'false',revision:'a'.repeat(32)}).success,false)
+
  assert.equal(reviewedAcademyQuote(context, '2027-02-01', false).first_total, 125)
  assert.equal(reviewedAcademyQuote(context, '2027-02-23', true).first_total, 98.75, 'Plus and matrícula are never prorated')
  assert.equal(reviewedAcademyQuote(context, '2027-02-01', true).remaining[0].amount, 75, 'Plus is not charged again each month')
@@ -48,7 +54,7 @@ function load(file) {
  refreshContext = { ...context, request: { ...context.request, status: 'new', academy_details: { ...context.request.academy_details, start_date: '2026-11-22' } }, revision: 'b'.repeat(32) }
  const refreshed = await refresh(id)
  assert.equal(refreshed.success, true); assert.equal(refreshed.context.revision, 'b'.repeat(32)); assert.equal(emailCount, 0)
- assert.deepEqual(retainedAcademyReviewInput(refreshed.context, '2027-02-01', false), { startDate: '2027-02-01', chargeEnrollment: false })
+ assert.deepEqual(retainedAcademyReviewInput(refreshed.context, '2027-02-01', false), { startDate: '2027-02-01', chargeEnrollment: false, chargePlus: false })
  assert.equal(retainedAcademyReviewInput(refreshed.context, '2027-02-01', true).chargeEnrollment, false, 'Fresh exemption overrides old fee choice')
  assert.equal(retainedAcademyReviewInput(refreshed.context, '2028-02-01', false).startDate, '2026-11-22', 'New season bounds override incompatible date')
  refreshContext.request.status = 'converted'
@@ -59,7 +65,8 @@ function load(file) {
  rpcError = null
  assert.equal((await accept(id, review)).success, true); assert.equal(emailCount, 1)
  assert.equal(calls.at(-1).name, 'accept_reviewed_academy_request')
- assert.deepEqual(calls.at(-1).args, { request_uuid: id, start_date_input: review.startDate, charge_enrollment_input: false, revision_input: review.revision })
- authorized = false; await assert.rejects(() => accept(id, review), /No autorizado/); await assert.rejects(() => refresh(id), /No autorizado/); assert.equal(emailCount, 1)
+ assert.deepEqual(calls.at(-1).args, { request_uuid: id, start_date_input: review.startDate, charge_enrollment_input: false, revision_input: review.revision, charge_plus_input: true })
+ assert.equal((await accept(id, {...review, chargePlus:false})).success, true); assert.equal(calls.at(-1).args.charge_plus_input,false); assert.equal(emailCount,2)
+ authorized = false; await assert.rejects(() => accept(id, review), /No autorizado/); await assert.rejects(() => refresh(id), /No autorizado/); assert.equal(emailCount, 2)
  console.log('PASS: review preview, proration boundaries, month move, fee/Plus exemptions, server requires review/admin, stale review refresh retains edits and exemptions, closed and unauthorized reviews blocked; refresh and failed approval send no mail. Mocks only.')
 })().catch(e => { console.error(e); process.exitCode = 1 })

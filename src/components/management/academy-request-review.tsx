@@ -20,9 +20,10 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
   const r = context.request, d = r.academy_details
   const [startDate, setStartDate] = useState(d.start_date)
   const [chargeEnrollment, setChargeEnrollment] = useState(!context.fee_exempt && d.plan.enrollment_fee > 0 && (d.admin_completion?.charge_enrollment ?? true))
+  const [chargePlus, setChargePlus] = useState(!context.plus_recorded && d.quote.plus === 50)
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [accepted, setAccepted] = useState(false), [notice, setNotice] = useState('')
   let quote: ReturnType<typeof reviewedAcademyQuote> | null = null
-  try { quote = reviewedAcademyQuote(context, startDate, chargeEnrollment) } catch { /* Invalid or incomplete date: keep acceptance disabled. */ }
+  try { quote = reviewedAcademyQuote(context, startDate, chargeEnrollment, chargePlus) } catch { /* Invalid or incomplete date: keep acceptance disabled. */ }
   const historical = pastIncorporation(startDate)
   const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7'
 
@@ -33,10 +34,11 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
       if ('closed' in result && result.closed) setClosed(true)
       return
     }
-    const retained = retainedAcademyReviewInput(result.context, startDate, chargeEnrollment)
+    const retained = retainedAcademyReviewInput(result.context, startDate, chargeEnrollment, chargePlus)
     setContext(result.context)
     setStartDate(retained.startDate)
     setChargeEnrollment(retained.chargeEnrollment)
+    setChargePlus(retained.chargePlus)
     setError('')
     setReviewMessage('Revisión actualizada. Hemos conservado tus cambios compatibles con la ficha actual. Comprueba el resumen y pulsa «Aceptar plaza y enviar bienvenida» para confirmar. Todavía no se ha enviado ningún correo.')
   }
@@ -54,7 +56,7 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
     inFlight.current = true
     setBusy(true); setError(''); setReviewMessage('')
     try {
-      const result = await convertEnrollmentRequest(r.id, { startDate, chargeEnrollment, revision: context.revision })
+      const result = await convertEnrollmentRequest(r.id, { startDate, chargeEnrollment, chargePlus, revision: context.revision })
       if (!result.success) {
         if ('reviewStale' in result && result.reviewStale) await updateReview()
         else setError(result.error || 'No se pudo aceptar la plaza.')
@@ -70,7 +72,7 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
     <header className="rounded-2xl bg-navy p-6 text-white sm:p-8">
       <span className="text-xs font-bold uppercase tracking-widest text-gold">Academia · Revisión de plaza</span>
       <h1 className="mt-3 text-2xl font-bold sm:text-3xl">{r.child_name}</h1>
-      <p className="mt-2 text-sm text-slate-200">Revisa la incorporación y la matrícula antes de enviar la bienvenida.</p>
+      <p className="mt-2 text-sm text-slate-200">Revisa la incorporación, la matrícula y el Plus antes de enviar la bienvenida.</p>
       <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm"><span className="flex items-center gap-2"><UserRound size={16} /> {r.guardian_name}</span><span className="break-all">{r.email}</span><span>{r.phone}</span></div>
     </header>
 
@@ -120,8 +122,14 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
               <span><strong className="block text-navy">Cobrar matrícula · {euros(d.plan.enrollment_fee)}</strong><span className="mt-1 block text-sm text-slate-500">Desmarca esta casilla si ya es jugador de la Academy y no le corresponde matrícula.</span></span>
             </label>
             {!chargeEnrollment && <p className="mt-3 flex gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"><ShieldCheck size={18} className="shrink-0" />{context.fee_exempt ? 'Sin matrícula: ya consta historial de Academia o una matrícula registrada.' : 'Sin matrícula. Se enviará la cuota de incorporación y los extras que correspondan.'}</p>}
-            {context.plus_recorded && d.quote.plus > 0 && <p className="mt-3 text-sm text-slate-500">El Plus ya consta registrado; no se añade de nuevo.</p>}
           </div>
+          {d.quote.plus === 50 && <div className="border-t pt-5">
+            <label className="flex cursor-pointer items-start gap-3">
+              <input type="checkbox" checked={chargePlus} disabled={context.plus_recorded} onChange={e => setChargePlus(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-[#c9a830]" />
+              <span><strong className="block text-navy">Cobrar Plan Plus · {euros(50)}</strong><span className="mt-1 block text-sm text-slate-500">Desmarca esta casilla si ya ha pagado el Plan Plus de esta temporada.</span></span>
+            </label>
+            {!chargePlus && <p className="mt-3 flex gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"><ShieldCheck size={18} className="shrink-0" />{context.plus_recorded ? 'El Plus ya consta registrado; no se añade de nuevo.' : 'Plus ya pagado según administración. No se añadirá otro cobro de 50 €.'}</p>}
+          </div>}
         </fieldset>
       </div>
       <section className={`${card} lg:sticky lg:top-6`}>
@@ -133,7 +141,7 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
           <dl className="mt-5 space-y-3 text-sm">
             <div className="flex justify-between gap-3"><dt>Primera cuota <span className="ml-1 rounded-full bg-amber-100 px-2 py-1 font-bold text-amber-900">{quote.percent} %</span></dt><dd className="font-semibold">{euros(quote.first_month)}</dd></div>
             <div className="flex justify-between gap-3"><dt>Matrícula{quote.enrollment_fee === 0 ? ' · exenta' : ''}</dt><dd className="font-semibold">{euros(quote.enrollment_fee)}</dd></div>
-            <div className="flex justify-between gap-3"><dt>Plus anual{quote.plus > 0 ? ' · pago único' : context.plus_recorded && d.quote.plus === 50 ? ' · ya registrado' : ' · no solicitado'}</dt><dd className="font-semibold">{euros(quote.plus)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>Plus anual{quote.plus > 0 ? ' · pago único' : d.quote.plus === 50 ? (context.plus_recorded ? ' · ya registrado' : ' · ya pagado; no se cobra') : ' · no solicitado'}</dt><dd className="font-semibold">{euros(quote.plus)}</dd></div>
             <div className="flex items-center justify-between gap-3 border-t pt-4 text-navy"><dt className="font-bold">{historical ? 'Importe inicial a revisar' : 'Primer pago'}</dt><dd className="text-3xl font-bold">{euros(quote.first_total)}</dd></div>
           </dl>
           {!historical && d.payment_choice === 'monthly_card' && <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm leading-relaxed text-amber-950"><strong>Se cobra al completar Stripe.</strong> Este primer pago cubre el mes de incorporación, aunque la familia lo pague antes de empezar. Ese mes no se cobrará de nuevo.</p>}
