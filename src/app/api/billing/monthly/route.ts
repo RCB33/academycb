@@ -18,7 +18,7 @@ export async function POST(request: Request) {
         if (!mode || (mode === 'live' && process.env.STRIPE_RECURRING_PAYMENTS_ENABLED !== 'true')) return reply({ error: 'La autorización de mensualidades no está disponible ahora. Inténtalo más tarde.' }, 409)
         const { data, error } = await createAdminClient().rpc('prepare_parent_monthly_billing', { owner_input: user.id, guardian_input: parsed.data.guardianId, mode_input: mode })
         if (error) return reply({ error: 'Alguna cuota tiene un ajuste, un pago en curso o un calendario que necesita revisión. Contacta con Academy; no se ha iniciado ningún cobro.' }, 409)
-        if (!data?.requestId) return reply({ error: 'No hay mensualidades futuras disponibles para autorizar. Revisa los pagos y las autorizaciones que ya aparecen en esta página.' }, 409)
+        if (!data?.requestId) return reply({ error: 'No hay mensualidades pendientes disponibles para autorizar. Revisa los pagos y las autorizaciones que ya aparecen en esta página.' }, 409)
         return reply({ url: `/portal/pagos/solicitud/${data.requestId}` })
     } catch {
         return reply({ error: 'No se pudo abrir la autorización. Inicia sesión con tu cuenta familiar y vuelve a intentarlo.' }, 403)

@@ -12,5 +12,5 @@ export function monthlyCardCandidates(memberships: Membership[], payments: Payme
     const blockedMemberships = new Set(payments.filter(p => reserved.has(p.id)).map(p => p.ref_id))
     for (const contract of contracts) if (contract.mode === mode && !['expired', 'cancelled'].includes(contract.state)) blockedMemberships.add(contract.membership_id)
     return memberships.filter(m => !(m.history_review_required && !m.history_reviewed_at) && ['active', 'pending_payment'].includes(m.status) && m.plan_snapshot?.frequency === 'mensual' && !blockedMemberships.has(m.id)
-        && payments.some(p => p.ref_id === m.id && p.type === 'academy' && p.concept_code === 'monthly' && ['pending', 'failed'].includes(p.status) && p.due_date && p.due_date > today))
+        && payments.some(p => p.ref_id === m.id && p.type === 'academy' && p.concept_code === 'monthly' && ['pending', 'failed'].includes(p.status) && p.due_date && p.due_date >= today.slice(0, 7) + '-01'))
 }

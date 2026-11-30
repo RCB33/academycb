@@ -1798,5 +1798,11 @@
   "Producto no disponible": "Product unavailable",
   "No se pudo confirmar el pedido.": "The order could not be confirmed.",
   "No se pudo confirmar el pedido. Reintenta con el mismo carrito para comprobar su estado.": "The order could not be confirmed. Retry with the same cart to check its status.",
-  "La solicitud de pedido ha cambiado. Revisa el carrito antes de reenviar": "The order request has changed. Review your cart before resubmitting"
+  "La solicitud de pedido ha cambiado. Revisa el carrito antes de reenviar": "The order request has changed. Review your cart before resubmitting",
+  "Pagar este mes y activar mensualidades": "Pay this month and set up monthly payments",
+  "Realizar primer pago y activar mensualidades": "Make the first payment and set up monthly payments",
+  "Pagar la última mensualidad": "Pay the final monthly fee",
+  "Realiza el primer pago de la cuota de este mes y guarda tu tarjeta en Stripe para las siguientes mensualidades, aunque antes pagaras en efectivo. Verás el importe de hoy y las fechas e importes de los próximos cobros antes de confirmar.": "Pay this month’s fee and save your card in Stripe for future monthly payments, even if you previously paid cash. You will see today’s amount and the dates and amounts of upcoming charges before confirming.",
+  "Solo cuotas mensuales: no se incluyen matrícula, Plan Plus ni atrasos de meses anteriores. Si este mes ya está pagado, guardarás la tarjeta sin volver a pagarlo. Los cobros automáticos terminan al finalizar las cuotas de la temporada.": "Monthly fees only: registration, Plan Plus and previous months’ arrears are excluded. If this month is already paid, you will save your card without paying it again. Automatic payments end after the final fee of the season.",
+  "No hay mensualidades pendientes disponibles para activar. Si tu inscripción está pendiente, primero debe aceptarse la plaza. Si ya tienes plaza, consulta tus cuotas o contacta con Academy.": "There are no unpaid monthly fees available to activate. If your application is pending, your place must first be accepted. If you already have a place, check your fees or contact Academy."
 }

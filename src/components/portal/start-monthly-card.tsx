@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { createTranslator, type Locale } from '@/lib/i18n/translate'
 import { useViewOnly } from '@/components/admin/view-only'
 
-export function StartMonthlyCard({ guardianId, enabled, locale }: { guardianId: string; enabled: boolean; locale: Locale }) {
+export function StartMonthlyCard({ guardianId, enabled, locale, currentMonthDue = false, futureDue = true }: { guardianId: string; enabled: boolean; locale: Locale; currentMonthDue?: boolean; futureDue?: boolean }) {
     const t = createTranslator(locale)
     const viewOnly = useViewOnly()
     const router = useRouter()
@@ -21,7 +21,7 @@ export function StartMonthlyCard({ guardianId, enabled, locale }: { guardianId: 
                 if (!/^\/portal\/pagos\/solicitud\/[0-9a-f-]{36}$/i.test(result.url)) throw Error(t('No se pudo abrir la autorización.'))
                 router.push(result.url)
             } catch (e) { setError(e instanceof Error ? e.message : t('No se pudo abrir la autorización.')); setBusy(false) }
-        }}>{t(busy ? 'Abriendo tus mensualidades…' : 'Añadir tarjeta y activar mensualidades')}</button>
+        }}>{t(busy ? 'Abriendo tus mensualidades…' : currentMonthDue ? (futureDue ? 'Pagar este mes y activar mensualidades' : 'Pagar la última mensualidad') : 'Añadir tarjeta y activar mensualidades')}</button>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     </div>
 }

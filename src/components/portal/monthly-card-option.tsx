@@ -9,7 +9,7 @@ export function monthlyCardRequests(requests: BillingRequest[], mode: 'test' | '
         && request.kind === 'subscription'
         && ['ready', 'processing', 'active', 'cancelling'].includes(request.state)
         && request.billing_request_items.every(item => item.snapshot.type === 'academy')
-        && billingParts(request).recurring.length > 0)
+        && (billingParts(request).recurring.length > 0 || request.source === 'parent_monthly'))
 }
 
 export function MonthlyCardOption({ requests, mode, enabled, now, legacyInProgress = false, viewOnly = false, locale = 'es', selfService }: {
@@ -42,7 +42,7 @@ export function MonthlyCardOption({ requests, mode, enabled, now, legacyInProgre
             const processing = request.state === 'processing'
             const cancelling = request.state === 'cancelling'
             const initial = billingParts(request).initial.length > 0
-            const label = active ? 'Ver mensualidades autorizadas' : processing ? 'Revisar autorización en curso' : cancelling ? 'Ver estado de la cancelación' : expired || !enabled ? 'Ver importes y fechas' : 'Añadir tarjeta y activar mensualidades'
+            const label = active ? 'Ver mensualidades autorizadas' : processing ? 'Revisar autorización en curso' : cancelling ? 'Ver estado de la cancelación' : expired || !enabled ? 'Ver importes y fechas' : initial ? (billingParts(request).recurring.length ? 'Realizar primer pago y activar mensualidades' : 'Pagar la última mensualidad') : 'Añadir tarjeta y activar mensualidades'
             return <article key={request.id} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
                 <h3 className="font-bold text-navy">{request.title}</h3>
                 {active && <p className="flex items-center gap-2 text-sm font-semibold text-emerald-800"><ShieldCheck className="h-4 w-4 shrink-0" />{t('Tarjeta autorizada para estas mensualidades')}</p>}
@@ -56,14 +56,14 @@ export function MonthlyCardOption({ requests, mode, enabled, now, legacyInProgre
             </article>
         })}
         {selfService && <div className="space-y-3 rounded-xl border border-gold/30 bg-white p-4">
-            <p className="text-sm text-slate-700">{t('Puedes autorizar tus mensualidades futuras aunque antes pagaras en efectivo. Verás las cuotas de cada jugador y las fechas antes de introducir la tarjeta.')}</p>
-            <p className="text-sm text-slate-600">{t('Solo se incluyen mensualidades futuras pendientes. Los meses ya pagados no se vuelven a cobrar. Los atrasos, la matrícula y otros conceptos se mantienen aparte.')}</p>
+            <p className="text-sm text-slate-700">{t('Realiza el primer pago de la cuota de este mes y guarda tu tarjeta en Stripe para las siguientes mensualidades, aunque antes pagaras en efectivo. Verás el importe de hoy y las fechas e importes de los próximos cobros antes de confirmar.')}</p>
+            <p className="text-sm text-slate-600">{t('Solo cuotas mensuales: no se incluyen matrícula, Plan Plus ni atrasos de meses anteriores. Si este mes ya está pagado, guardarás la tarjeta sin volver a pagarlo. Los cobros automáticos terminan al finalizar las cuotas de la temporada.')}</p>
             {viewOnly ? <p className="text-sm text-slate-500">{t('Vista de consulta: la autorización debe hacerla la familia desde su cuenta.')}</p> : selfService}
         </div>}
         {monthly.length === 0 && !selfService && (legacyInProgress
             ? <p className="rounded-xl bg-white p-4 text-sm text-slate-700">{t('Ya tienes un plan de tarjeta autorizado o una autorización en curso. Consulta su estado en esta página; para cambiarlo, contacta con secretaría.')}</p>
             : <div className="space-y-3">
-                <p className="text-sm text-slate-700">{t('No hay mensualidades futuras disponibles para activar. Si tu inscripción está pendiente, primero debe aceptarse la plaza. Si ya tienes plaza, consulta tus cuotas o contacta con Academy.')}</p>
+                <p className="text-sm text-slate-700">{t('No hay mensualidades pendientes disponibles para activar. Si tu inscripción está pendiente, primero debe aceptarse la plaza. Si ya tienes plaza, consulta tus cuotas o contacta con Academy.')}</p>
                 {viewOnly ? <p className="text-sm text-slate-500">{t('Vista de consulta: la autorización debe hacerla la familia desde su cuenta.')}</p> : <a href={contactUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-navy underline">{t('Consultar mis cuotas con Academy')}</a>}
             </div>)}
         <p className="text-xs leading-relaxed text-slate-500">{t('La tarjeta se introduce en Stripe. Cada recibo se marcará pagado solo cuando se confirme el cobro. Puedes seguir pagando en efectivo si lo prefieres.')}</p>

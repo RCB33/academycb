@@ -55,5 +55,20 @@ const api=load(path.resolve('src/lib/billing-request-stripe.ts'))
  assert.equal(seen.schedules.length,2)
  assert.deepEqual(seen.schedules.at(-1)[0].phases.map(p=>p.items[0].price),['price_7500','price_21500'])
  assert.equal(seen.schedules.at(-1)[0].end_behavior,'cancel')
+ // Enrolled families: only the current monthly fee now, then the next calendar month.
+ request.source='parent_monthly';request.state='processing';attempt.state='open';attempt.schedule_id=null;saveUsage='off_session';received=7500
+ request.billing_request_items=[item('11','a','Ana',7500,'2090-01-01','initial','Enero'),item('12','a','Ana',7500,'2090-02-01','recurring','Febrero')];request.total_cents=15000
+ await api.createBillingCheckout(request,attempt,'qa@example.invalid','https://preview.example')
+ const firstMonthly=seen.checkout.at(-1)[0]
+ assert.equal(firstMonthly.mode,'payment');assert.equal(firstMonthly.line_items.length,1);assert.equal(firstMonthly.line_items[0].price_data.unit_amount,7500)
+ assert.equal(firstMonthly.payment_intent_data.setup_future_usage,'off_session')
+ assert.match(firstMonthly.custom_text.submit.message,/Matrícula, Plan Plus y atrasos de meses anteriores quedan fuera/)
+ const schedulesBefore=seen.schedules.length
+ await api.fulfillBillingCheckout({...session,amount_total:7500},'checkout.session.completed')
+ assert.equal(seen.collections.at(-1).amount_input,7500)
+ assert.equal(seen.schedules.length,schedulesBefore+1)
+ assert.equal(seen.schedules.at(-1)[0].start_date,Date.parse('2090-02-01T12:00:00Z')/1000)
+ await api.fulfillBillingCheckout({...session,amount_total:7500},'checkout.session.completed')
+ assert.equal(seen.schedules.length,schedulesBefore+1)
  console.log('PASS family Stripe (mock): one initial checkout with per-child lines; staggered months 75 then 215; no repeated fees; one schedule; invoice binding; retries; final month. No provider calls.')
 })().catch(e=>{console.error(e);process.exitCode=1})
