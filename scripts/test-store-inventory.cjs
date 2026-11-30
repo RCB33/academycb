@@ -1,0 +1,36 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup}=require('react-dom/server')
+let allowed=true,queries=0,result={data:{id:'saved'},error:null},rpcArgs,viewOnly=false,cart=[]
+const db={from(){queries++;const q={update(){return q},insert(){return q},select(){return q},eq(){return q},in(){return q},maybeSingle:async()=>result,then(resolve){return Promise.resolve(result).then(resolve)}};return q},rpc:async(name,args)=>{rpcArgs={name,args};return result}}
+function load(file){const m={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText)(m,m.exports,name=>{
+ if(name==='server-only'||name==='next/cache')return {revalidatePath(){}}
+ if(name==='@/lib/auth')return {requireAdmin:async()=>{if(!allowed)throw Error('Denied');return{supabase:db}}}
+ if(name==='@/lib/supabase/server')return{createClient:async()=>db}
+ if(name==='@/context/cart-context')return{useCart:()=>({items:cart,addToCart(){}})}
+ if(name==='@/components/admin/view-only')return{useViewOnly:()=>viewOnly}
+ if(name==='@/lib/i18n/client')return{useT:()=>x=>x}
+ if(name==='@/components/ui/button')return{Button:props=>React.createElement('button',props)}
+ if(name.startsWith('@/'))return load(path.resolve('src',name.slice(2)+'.ts'))
+ return require(name)
+});return m.exports}
+;(async()=>{
+ const {stockBySizeSchema,productSchema,sizeAvailable}=load('src/lib/store-inventory.ts')
+ assert.equal(stockBySizeSchema.safeParse({S:15,M:30}).success,true)
+ for(const value of [{},{S:-1},{S:1.5},{S:1,s:2},{' S ':1},{constructor:1},{S:100001}])assert.equal(stockBySizeSchema.safeParse(value).success,false,JSON.stringify(value))
+ assert.equal(sizeAvailable({stock_by_size:{S:0,M:2}},'S'),0);assert.equal(sizeAvailable({stock_by_size:{S:0,M:2}},'M'),2)
+ const data={name:'Camiseta',description:'Prenda',price:20,stock_by_size:{S:15,M:30},image_url:'https://example.invalid/test.jpg',is_active:true}
+ assert.equal(productSchema.safeParse({...data,price:20.001}).success,false)
+ const admin=load('src/app/actions/admin-shop.ts')
+ assert.equal((await admin.upsertProduct(data)).success,true)
+ result={data:null,error:null};assert.match((await admin.upsertProduct({...data,id:'00000000-0000-4000-8000-000000000001',updated_at:'2026-11-30T00:00:00Z'})).error,/stock han cambiado/)
+ allowed=false;const before=queries;await assert.rejects(()=>admin.upsertProduct(data),/Denied/);assert.equal(queries,before);allowed=true
+ const shop=load('src/app/actions/shop.ts'),input={customer_name:'Fixture',customer_email:'test@example.invalid',customer_phone:'600000000',request_key:'00000000-0000-4000-8000-000000000002',items:[{product_id:'00000000-0000-4000-8000-000000000001',size:'S',quantity:2}]}
+ result={data:'fixture-order',error:null};assert.equal((await shop.submitOrderJson(input)).success,true);assert.equal(rpcArgs.args.request_key_input,input.request_key);assert.equal(rpcArgs.args.items_input[0].size,'S')
+ result={data:null,error:{message:'Stock insuficiente para Camiseta · talla S'}};assert.match((await shop.submitOrderJson(input)).error,/talla S/)
+ result={data:null,error:{message:'secret database detail'}};assert.doesNotMatch((await shop.submitOrderJson(input)).error,/secret/)
+ assert.equal((await shop.submitOrderJson({...input,items:[{...input.items[0],quantity:0}]})).success,false)
+ const {ProductCard}=load('src/components/portal/product-card.tsx'),product={...data,id:input.items[0].product_id,stock:2,sizes:['S','M'],stock_by_size:{S:0,M:2}}
+ let html=renderToStaticMarkup(React.createElement(ProductCard,{product}));assert.match(html,/<option value="S" disabled="">S · Agotada/);assert.match(html,/Elige una talla/);assert.match(html,/<button disabled=""/)
+ html=renderToStaticMarkup(React.createElement(ProductCard,{product:{...product,sizes:['Única'],stock_by_size:{Única:2}}}));assert.doesNotMatch(html,/<button disabled=""/)
+ viewOnly=true;html=renderToStaticMarkup(React.createElement(ProductCard,{product:{...product,sizes:['M']}}));assert.match(html,/<button disabled=""/)
+ console.log('PASS: product/size validation, stale admin writes, role gate, order key and size propagation, safe errors, rendered stock options and admin view-only. Mock actions, server-rendered components; no providers or browser.')
+})().catch(e=>{console.error(e);process.exitCode=1})

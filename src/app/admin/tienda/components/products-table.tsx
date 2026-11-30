@@ -1,331 +1,99 @@
 'use client'
 
-import { useState, useRef } from "react"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent } from "@/components/ui/card"
-import { Plus, Edit2, Trash2, Tag, Loader2, Link as LinkIcon, Upload, ImageIcon } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Switch } from "@/components/ui/switch"
-import { toast } from "sonner"
-import { upsertProduct, deleteProduct } from "@/app/actions/admin-shop"
-import { createClient } from "@/lib/supabase/client"
+import { useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { Plus, Pencil, EyeOff, Loader2, Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { toast } from 'sonner'
+import { upsertProduct, hideProduct } from '@/app/actions/admin-shop'
+import { createClient } from '@/lib/supabase/client'
+import { productSchema, type StoreProduct } from '@/lib/store-inventory'
 
-type ImageMode = 'url' | 'file'
-
-export function ProductsTable({ products }: { products: any[] }) {
-    const [isOpen, setIsOpen] = useState(false)
-    const [loading, setLoading] = useState(false)
-    const [imageMode, setImageMode] = useState<ImageMode>('url')
-    const [selectedFile, setSelectedFile] = useState<File | null>(null)
-    const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-    const fileInputRef = useRef<HTMLInputElement>(null)
-    const [formData, setFormData] = useState<any>({
-        name: '', description: '', price: 0, stock: 0, sizes: 'S, M, L, XL', image_url: '', is_active: true
-    })
-
+type SizeRow = { size: string; stock: string }
+const emptyForm = { id: undefined as string | undefined, updated_at: undefined as string | undefined, name: '', description: '', price: '', image_url: '', is_active: true }
+export function ProductsTable({ products }: { products: StoreProduct[] }) {
+  const router = useRouter()
+  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [search, setSearch] = useState('')
+  const [form, setForm] = useState(emptyForm)
+  const [sizes, setSizes] = useState<SizeRow[]>([{ size: 'S', stock: '0' }, { size: 'M', stock: '0' }, { size: 'L', stock: '0' }, { size: 'XL', stock: '0' }])
+  const [file, setFile] = useState<File | null>(null), [preview, setPreview] = useState(''), [mode, setMode] = useState<'file' | 'url'>('file')
+  const inFlight = useRef(false)
+  function edit(product?: StoreProduct) {
+    setForm(product ? { id: product.id, updated_at: product.updated_at, name: product.name, description: product.description || '', price: String(product.price), image_url: product.image_url || '', is_active: !!product.is_active } : emptyForm)
+    setSizes(product ? Object.entries(product.stock_by_size || {}).map(([size, stock]) => ({ size, stock: String(stock) })) : ['S','M','L','XL'].map(size => ({ size, stock: '0' })))
+    setFile(null); setPreview(''); setMode('file'); setError(''); setOpen(true)
+  }
+  function chooseFile(next?: File) {
+    if (!next) return
+    if (!['image/jpeg','image/png','image/webp'].includes(next.type) || next.size > 10 * 1024 * 1024) { setError('Usa una foto JPG, PNG o WebP de hasta 10 MB.'); return }
+    setFile(next); setError('')
+    const reader = new FileReader(); reader.onload = () => setPreview(String(reader.result)); reader.readAsDataURL(next)
+  }
+  async function save(event: React.FormEvent) {
+    event.preventDefault()
+    if (inFlight.current) return
+    const labels = sizes.map(row => row.size.trim())
+    if (new Set(labels.map(s => s.toLowerCase())).size !== labels.length || sizes.some(row => !/^\d+$/.test(row.stock))) { setError('Cada talla debe ser distinta y sus unidades un número entero desde cero.'); return }
+    const stock_by_size = Object.fromEntries(sizes.map(row => [row.size.trim(), Number(row.stock)]))
+    const payload = { ...form, price: form.price === '' ? NaN : Number(form.price), stock_by_size }
+    const validation = productSchema.safeParse({ ...payload, image_url: mode === 'file' && file ? 'https://upload.invalid/photo.jpg' : form.image_url })
+    if (!validation.success) { setError(validation.error.issues[0]?.message || 'Revisa los datos del producto.'); return }
+    inFlight.current = true; setBusy(true); setError('')
+    let uploaded: string | null = null
     const supabase = createClient()
-
-    const openCreate = () => {
-        setFormData({ name: '', description: '', price: 0, stock: 0, sizes: 'S, M, L, XL', image_url: '', is_active: true })
-        setImageMode('url')
-        setSelectedFile(null)
-        setPreviewUrl(null)
-        setIsOpen(true)
-    }
-
-    const openEdit = (prod: any) => {
-        setFormData({ ...prod, sizes: prod.sizes?.join(', ') || '' })
-        setImageMode('url')
-        setSelectedFile(null)
-        setPreviewUrl(null)
-        setIsOpen(true)
-    }
-
-    const handleDelete = async (id: string) => {
-        if (!confirm('¿Eliminar producto?')) return
-        const res = await deleteProduct(id)
-        if (res.success) toast.success("Producto eliminado")
-        else toast.error("Error al eliminar")
-    }
-
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0]
-        if (file) {
-            if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
-                toast.error("Solo se admiten JPG, PNG o WebP de hasta 10 MB.")
-                return
-            }
-            setSelectedFile(file)
-            // Generate preview
-            const reader = new FileReader()
-            reader.onloadend = () => setPreviewUrl(reader.result as string)
-            reader.readAsDataURL(file)
-        }
-    }
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault()
-        setLoading(true)
-
-        let finalImageUrl = formData.image_url
-        let uploadedPath: string | null = null
-
-        // If file mode, upload first
-        if (imageMode === 'file' && selectedFile) {
-            const extensions: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
-            const fileExt = extensions[selectedFile.type]
-            if (!fileExt) {
-                toast.error('Formato de imagen no válido')
-                setLoading(false)
-                return
-            }
-            const fileName = `${crypto.randomUUID()}.${fileExt}`
-            const filePath = `products/${fileName}`
-            uploadedPath = filePath
-
-            const { error: uploadError } = await supabase
-                .storage
-                .from('product-images')
-                .upload(filePath, selectedFile, {
-                    cacheControl: '3600',
-                    upsert: false
-                })
-
-            if (uploadError) {
-                toast.error("Error al subir imagen: " + uploadError.message)
-                setLoading(false)
-                return
-            }
-
-            const { data: urlData } = supabase
-                .storage
-                .from('product-images')
-                .getPublicUrl(filePath)
-
-            finalImageUrl = urlData.publicUrl
-        }
-
-        if (!finalImageUrl && imageMode === 'url') {
-            toast.error("Añade una URL de imagen o sube un archivo")
-            setLoading(false)
-            return
-        }
-
-        const payload = {
-            ...formData,
-            image_url: finalImageUrl,
-            price: Number(formData.price),
-            stock: Number(formData.stock),
-            sizes: formData.sizes.split(',').map((s: string) => s.trim()).filter(Boolean)
-        }
-
-        const res = await upsertProduct(payload)
-        setLoading(false)
-
-        if (res.success) {
-            toast.success("Producto guardado correctamente")
-            setIsOpen(false)
-            setSelectedFile(null)
-            setPreviewUrl(null)
-        } else {
-            if (uploadedPath) await supabase.storage.from('product-images').remove([uploadedPath])
-            toast.error(res.error || "Error al guardar")
-        }
-    }
-
-    return (
-        <div className="space-y-4">
-            <div className="flex justify-between items-center gap-2">
-                <div className="relative flex-1 max-w-sm">
-                    <Input placeholder="Buscar producto en el catálogo..." className="bg-white" />
-                </div>
-                <Dialog open={isOpen} onOpenChange={(o) => { setIsOpen(o); if (!o) { setSelectedFile(null); setPreviewUrl(null) } }}>
-                    <DialogTrigger asChild>
-                        <Button onClick={openCreate} className="bg-gold text-navy hover:bg-gold-light">
-                            <Plus className="mr-2 h-4 w-4" /> Añadir Producto
-                        </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-[500px] p-0 border-0 overflow-hidden bg-slate-50 sm:rounded-2xl">
-                        <div className="bg-navy p-5 flex flex-col items-center">
-                            <div className="h-12 w-12 rounded-full bg-white/10 flex items-center justify-center mb-2">
-                                <Tag className="h-6 w-6 text-white" />
-                            </div>
-                            <DialogTitle className="text-lg font-black text-white tracking-tight uppercase">
-                                {formData.id ? 'Editar Producto' : 'Nuevo Producto'}
-                            </DialogTitle>
-                        </div>
-                        <form onSubmit={handleSubmit} className="p-5 space-y-4">
-                            <div className="space-y-2">
-                                <Label className="text-slate-700 font-bold uppercase text-xs tracking-wider">Nombre de la Prenda/Objeto *</Label>
-                                <Input required value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="bg-white" />
-                            </div>
-                            <div className="space-y-2">
-                                <Label className="text-slate-700 font-bold uppercase text-xs tracking-wider">Descripción</Label>
-                                <Textarea value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} className="bg-white resize-none" rows={2} />
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <Label className="text-slate-700 font-bold uppercase text-[10px] tracking-wider">Precio (€)</Label>
-                                    <Input required type="number" step="0.01" min="0" value={formData.price} onChange={e => setFormData({...formData, price: e.target.value})} className="bg-white" />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label className="text-slate-700 font-bold uppercase text-[10px] tracking-wider">Unidades (Stock)</Label>
-                                    <Input required type="number" min="0" value={formData.stock} onChange={e => setFormData({...formData, stock: e.target.value})} className="bg-white" />
-                                </div>
-                            </div>
-                            <div className="space-y-2">
-                                <Label className="text-slate-700 font-bold uppercase text-[10px] tracking-wider">Tallas (Separadas por comas)</Label>
-                                <Input required placeholder="S, M, L, XL" value={formData.sizes} onChange={e => setFormData({...formData, sizes: e.target.value})} className="bg-white" />
-                            </div>
-
-                            {/* Image: URL or Upload toggle */}
-                            <div className="space-y-2">
-                                <Label className="text-slate-700 font-bold uppercase text-xs tracking-wider">Imagen del Producto *</Label>
-                                <div className="flex gap-2 p-1 bg-slate-100 rounded-lg">
-                                    <button
-                                        type="button"
-                                        onClick={() => setImageMode('url')}
-                                        className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-md text-xs font-bold transition-all
-                                            ${imageMode === 'url' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-400 hover:text-slate-600'}`}
-                                    >
-                                        <LinkIcon className="h-3.5 w-3.5" /> URL
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setImageMode('file')}
-                                        className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-md text-xs font-bold transition-all
-                                            ${imageMode === 'file' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-400 hover:text-slate-600'}`}
-                                    >
-                                        <Upload className="h-3.5 w-3.5" /> Subir Imagen
-                                    </button>
-                                </div>
-
-                                {imageMode === 'url' ? (
-                                    <div className="relative">
-                                        <LinkIcon className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                                        <Input
-                                            type="url"
-                                            placeholder="https://..."
-                                            value={formData.image_url}
-                                            onChange={e => setFormData({...formData, image_url: e.target.value})}
-                                            className="pl-9 bg-white"
-                                        />
-                                    </div>
-                                ) : (
-                                    <div>
-                                        <input
-                                            ref={fileInputRef}
-                                            type="file"
-                                            accept="image/*"
-                                            className="hidden"
-                                            onChange={handleFileChange}
-                                        />
-                                        {selectedFile && previewUrl ? (
-                                            <div className="flex items-center gap-3 p-3 bg-white rounded-xl border border-green-200">
-                                                <div className="h-16 w-16 rounded-lg overflow-hidden bg-slate-100 shrink-0">
-                                                    <img src={previewUrl} alt="Preview" className="w-full h-full object-cover" />
-                                                </div>
-                                                <div className="flex-1 min-w-0">
-                                                    <p className="text-sm font-bold text-slate-900 truncate">{selectedFile.name}</p>
-                                                    <p className="text-[10px] text-slate-400">{(selectedFile.size / (1024 * 1024)).toFixed(1)} MB</p>
-                                                </div>
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="text-slate-400 hover:text-red-500"
-                                                    onClick={() => { setSelectedFile(null); setPreviewUrl(null); if (fileInputRef.current) fileInputRef.current.value = '' }}
-                                                >
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
-                                            </div>
-                                        ) : (
-                                            <button
-                                                type="button"
-                                                onClick={() => fileInputRef.current?.click()}
-                                                className="w-full p-6 border-2 border-dashed border-slate-200 rounded-xl bg-white hover:border-gold hover:bg-gold/5 transition-all flex flex-col items-center gap-2 group"
-                                            >
-                                                <div className="h-12 w-12 rounded-full bg-slate-100 group-hover:bg-gold/15 flex items-center justify-center transition-colors">
-                                                    <ImageIcon className="h-5 w-5 text-slate-400 group-hover:text-gold transition-colors" />
-                                                </div>
-                                                <p className="text-sm font-bold text-slate-500 group-hover:text-slate-700">Haz clic para seleccionar una imagen</p>
-                                                <p className="text-[10px] text-slate-400">JPG, PNG, WebP • Máximo 10 MB</p>
-                                            </button>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="flex items-center justify-between pt-2">
-                                <Label className="flex items-center cursor-pointer">
-                                    <span className="mr-3 text-sm font-medium">Activo en la tienda pública</span>
-                                    <Switch checked={formData.is_active} onCheckedChange={checked => setFormData({...formData, is_active: checked})} />
-                                </Label>
-                            </div>
-                            <div className="pt-3 flex justify-end gap-3 border-t">
-                                <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Cancelar</Button>
-                                <Button disabled={loading} type="submit" className="bg-gold hover:bg-gold-light text-navy font-bold px-6">
-                                    {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-                                    Guardar Producto
-                                </Button>
-                            </div>
-                        </form>
-                    </DialogContent>
-                </Dialog>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-4">
-                {products.length === 0 && (
-                    <div className="col-span-1 md:col-span-2 lg:col-span-3 text-center py-12 text-slate-500 bg-white border border-dashed rounded-xl">
-                        Aún no hay prendas en el catálogo. Añade una para empezar.
-                    </div>
-                )}
-                {products.map(product => (
-                    <Card key={product.id} className="overflow-hidden flex flex-col items-start border shadow-sm relative group">
-                        <div className="w-full aspect-[4/3] bg-slate-100 flex-shrink-0 relative overflow-hidden">
-                            <img src={product.image_url} alt={product.name} className="w-full h-full object-cover" />
-                            <div className="absolute top-2 right-2 bg-white/90 backdrop-blur-sm px-2 py-1 text-xs font-black rounded-full shadow-sm">
-                                {product.price}€
-                            </div>
-                            {!product.is_active && (
-                                <div className="absolute inset-0 bg-white/60 flex items-center justify-center">
-                                    <Badge variant="destructive" className="font-bold">Oculto</Badge>
-                                </div>
-                            )}
-                        </div>
-                        <CardContent className="p-4 w-full flex-1">
-                            <h3 className="font-bold text-slate-900 leading-tight mb-1">{product.name}</h3>
-                            <p className="text-xs text-slate-500 line-clamp-2 mb-3">{product.description}</p>
-                            
-                            <div className="flex flex-wrap gap-1 mb-3">
-                                {product.sizes?.map((size: string) => (
-                                    <span key={size} className="text-[10px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded border">
-                                        {size}
-                                    </span>
-                                ))}
-                            </div>
-                            
-                            <div className="flex justify-between items-center w-full mt-auto">
-                                <div className="text-sm font-medium flex items-center gap-1.5 text-slate-600">
-                                    <Tag className="w-3.5 h-3.5"/> Stock: <span className="font-bold text-slate-900">{product.stock}</span>
-                                </div>
-                                <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <Button variant="ghost" size="icon" onClick={() => openEdit(product)} className="h-8 w-8 text-navy bg-gold/10 hover:bg-gold/20">
-                                        <Edit2 className="h-3.5 w-3.5"/>
-                                    </Button>
-                                    <Button variant="ghost" size="icon" onClick={() => handleDelete(product.id)} className="h-8 w-8 text-red-600 bg-red-50 hover:bg-red-100">
-                                        <Trash2 className="h-3.5 w-3.5"/>
-                                    </Button>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-                ))}
-            </div>
+    try {
+      if (mode === 'file' && file) {
+        const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[file.type]
+        uploaded = `products/${crypto.randomUUID()}.${ext}`
+        const { error: uploadError } = await supabase.storage.from('product-images').upload(uploaded, file, { upsert: false, contentType: file.type })
+        if (uploadError) throw new Error('No se pudo subir la foto. Vuelve a intentarlo.')
+        payload.image_url = supabase.storage.from('product-images').getPublicUrl(uploaded).data.publicUrl
+      }
+      const result = await upsertProduct(payload)
+      if (!result.success) { if (uploaded) await supabase.storage.from('product-images').remove([uploaded]); router.refresh(); throw new Error(result.error) }
+      toast.success('Producto guardado'); setOpen(false); router.refresh()
+    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo guardar. Revisa el catálogo antes de reintentar.') }
+    finally { inFlight.current = false; setBusy(false) }
+  }
+  async function hide(product: StoreProduct) {
+    if (!confirm(`¿Ocultar «${product.name}» de la tienda? Los pedidos se conservan.`)) return
+    const result = await hideProduct(product.id)
+    if (result.success) { toast.success('Producto oculto'); router.refresh() } else toast.error(result.error)
+  }
+  return <div className="space-y-5">
+    <div className="flex flex-wrap gap-3"><Input aria-label="Buscar producto" placeholder="Buscar producto…" value={search} onChange={e => setSearch(e.target.value)} className="max-w-sm bg-white" /><Button onClick={() => edit()} className="bg-gold text-navy"><Plus className="mr-2 h-4 w-4" />Añadir producto</Button></div>
+    <p className="text-sm text-slate-600">Introduce las unidades disponibles de cada talla. Los pedidos las reservan al enviarse; cancelar un pedido sin cobros devuelve sus unidades. Para artículos sin tallas, usa «Única».</p>
+    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{products.filter(p => p.name.toLowerCase().includes(search.toLowerCase())).map(product => <article key={product.id} className="overflow-hidden rounded-2xl border bg-white shadow-sm">
+      {/* Uploaded and externally linked product images use the same rendering. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={product.image_url || '/logo-academy.png'} alt={product.name} className="aspect-[4/3] w-full object-cover" />
+      <div className="space-y-3 p-4"><div className="flex justify-between gap-3"><h3 className="font-bold">{product.name}</h3><strong>{Number(product.price).toFixed(2)} €</strong></div><p className="text-sm text-slate-600">{product.description}</p>
+        {!product.is_active && <p className="font-semibold text-amber-800">Oculto en la tienda</p>}
+        <div className="flex flex-wrap gap-2">{Object.entries(product.stock_by_size || {}).map(([size, stock]) => <span key={size} className={`rounded-lg px-2 py-1 text-sm ${stock > 0 ? 'bg-slate-100' : 'bg-red-50 text-red-700'}`}>{size}: {stock > 0 ? `${stock} ud.` : 'agotada'}</span>)}</div>
+        <p className="text-sm">Total disponible: <strong>{product.stock}</strong></p>
+        <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => edit(product)}><Pencil className="mr-2 h-4 w-4" />Editar</Button>{product.is_active && <Button variant="outline" onClick={() => hide(product)}><EyeOff className="mr-2 h-4 w-4" />Ocultar</Button>}</div>
+      </div>
+    </article>)}</div>
+    {!products.length && <p className="rounded-xl border border-dashed p-8 text-center text-slate-500">Añade el primer producto para abrir el catálogo.</p>}
+    <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value) }}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle>{form.id ? 'Editar producto' : 'Nuevo producto'}</DialogTitle><DialogDescription>Foto, precio y unidades disponibles por talla.</DialogDescription></DialogHeader>
+      <form onSubmit={save} className="space-y-5"><fieldset disabled={busy} className="space-y-4 disabled:opacity-60">
+        <label className="block space-y-2"><span className="font-semibold">Título del producto</span><Input required maxLength={120} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
+        <label className="block space-y-2"><span className="font-semibold">Descripción</span><Textarea maxLength={1000} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
+        <label className="block space-y-2"><span className="font-semibold">Precio (€)</span><Input required type="number" min="0" max="100000" step="0.01" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} /></label>
+        <div className="space-y-3"><h3 className="font-semibold">Existencias por talla</h3><div className="grid grid-cols-[1fr_1fr_44px] gap-2 text-sm text-slate-500"><span>Talla</span><span>Unidades disponibles</span></div>
+          {sizes.map((row, index) => <div key={index} className="grid grid-cols-[1fr_1fr_44px] gap-2"><Input aria-label={`Talla ${index + 1}`} required maxLength={20} placeholder="S, M, 10 años…" value={row.size} onChange={e => setSizes(sizes.map((r, i) => i === index ? { ...r, size: e.target.value } : r))} /><Input aria-label={`Unidades de ${row.size || `talla ${index + 1}`}`} required type="number" min="0" max="100000" step="1" value={row.stock} onChange={e => setSizes(sizes.map((r, i) => i === index ? { ...r, stock: e.target.value } : r))} /><Button type="button" variant="outline" disabled={sizes.length === 1} aria-label={`Quitar talla ${row.size}`} onClick={() => setSizes(sizes.filter((_, i) => i !== index))}><Trash2 className="h-4 w-4" /></Button></div>)}
+          <Button type="button" variant="outline" disabled={sizes.length >= 20} onClick={() => setSizes([...sizes, { size: '', stock: '0' }])}>Añadir talla</Button><p className="text-xs text-slate-500">Pon 0 para dejar una talla agotada. El total se calcula automáticamente.</p>
         </div>
-    )
+        <div className="space-y-3"><p className="font-semibold">Foto del producto</p><div className="flex gap-2"><Button type="button" variant={mode === 'file' ? 'default' : 'outline'} onClick={() => setMode('file')}>Subir foto</Button><Button type="button" variant={mode === 'url' ? 'default' : 'outline'} onClick={() => setMode('url')}>Usar enlace</Button></div>
+          {mode === 'file' ? <input aria-label="Subir foto del producto" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => chooseFile(e.target.files?.[0])} className="block w-full text-sm" /> : <Input aria-label="Enlace de la foto" type="url" placeholder="https://…" value={form.image_url} onChange={e => setForm({ ...form, image_url: e.target.value })} />}
+          {(preview || form.image_url) && <img src={mode === 'file' && preview ? preview : form.image_url} alt="Vista previa del producto" className="h-32 w-32 rounded-xl object-cover" />}
+          <p className="text-xs text-slate-500">JPG, PNG o WebP, máximo 10 MB. Al editar puedes conservar la foto actual.</p>
+        </div>
+        <label className="flex items-center gap-3"><input type="checkbox" checked={form.is_active} onChange={e => setForm({ ...form, is_active: e.target.checked })} className="h-5 w-5" />Visible en la tienda</label>
+      </fieldset>{error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}<div className="flex justify-end gap-3"><Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>Cancelar</Button><Button type="submit" disabled={busy} className="bg-gold text-navy">{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Guardar producto</Button></div></form>
+    </DialogContent></Dialog>
+  </div>
 }

@@ -7,8 +7,7 @@ import { X, ShoppingBag, Trash2, Plus, Minus, ClipboardCheck, Loader2 } from "lu
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import Image from "next/image"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { submitOrderJson } from "@/app/actions/shop"
 import { toast } from "sonner"
 import Link from "next/link"
@@ -24,11 +23,13 @@ export default function CartDrawer() {
         updateQuantity,
         cartTotal: totalPrice,
         cartCount: totalItems,
-        clearCart
+        clearCart, refreshAvailability, stockChecking
     } = useCart()
 
     const [isCheckout, setIsCheckout] = useState(false)
     const [loading, setLoading] = useState(false)
+    const inFlight = useRef(false)
+    const [orderError, setOrderError] = useState('')
     const [formData, setFormData] = useState({
         name: '',
         email: '',
@@ -39,10 +40,20 @@ export default function CartDrawer() {
 
     const handleCheckout = async (e: React.FormEvent) => {
         e.preventDefault()
-        setLoading(true)
+        if (inFlight.current) return
+        inFlight.current = true; setLoading(true); setOrderError('')
 
         try {
+            const intent = JSON.stringify({ name: formData.name.trim(), email: formData.email.trim().toLowerCase(), phone: formData.phone.trim(), items: cart.map(i => [i.product_id, i.size, i.quantity]) })
+            const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(intent)))].map(n => n.toString(16).padStart(2, '0')).join('')
+            let previous: { digest?: string; key?: string } = {}
+            try { previous = JSON.parse(sessionStorage.getItem('academy_order_attempt') || '{}') } catch { /* Invalid local attempt. */ }
+            const retry = previous.digest === digest && !!previous.key
+            if (!retry && !await refreshAvailability()) return
+            const requestKey = retry ? previous.key! : crypto.randomUUID()
+            sessionStorage.setItem('academy_order_attempt', JSON.stringify({ digest, key: requestKey }))
             const result = await submitOrderJson({
+                request_key: requestKey,
                 customer_name: formData.name,
                 customer_email: formData.email,
                 customer_phone: formData.phone,
@@ -54,17 +65,19 @@ export default function CartDrawer() {
             })
 
             if (result.success) {
-                toast.success(translate("Solicitud de pedido recibida"))
+                sessionStorage.removeItem('academy_order_attempt')
+                toast.success(`${translate("Solicitud de pedido recibida")} · ${String(result.orderId).slice(0,8).toUpperCase()}`)
                 clearCart()
                 setIsCartOpen(false)
                 setIsCheckout(false)
             } else {
-                toast.error(translate(result.error || "Error al procesar el pedido"))
+                setOrderError(result.error || "No se pudo confirmar el pedido.")
+                await refreshAvailability()
             }
         } catch {
-            toast.error(translate("Ocurrió un error inesperado"))
+            setOrderError("No se pudo confirmar el resultado. Pulsa de nuevo Enviar solicitud con los mismos datos: el pedido no se duplicará.")
         } finally {
-            setLoading(false)
+            inFlight.current = false; setLoading(false)
         }
     }
 
@@ -182,11 +195,10 @@ export default function CartDrawer() {
                                     {translate(cart.map((item) => (
                                         <div key={item.id} className="flex gap-4 items-center">
                                             <div className="relative h-24 w-24 flex-shrink-0 rounded-2xl overflow-hidden bg-gray-100 border">
-                                                <Image
+                                                <img
                                                     src={item.image_url || '/logo-academy.png'}
                                                     alt={translate(item.name)}
-                                                    fill
-                                                    className="object-cover"
+                                                    className="h-full w-full object-cover"
                                                 />
                                             </div>
                                             <div className="flex-1 min-w-0">
@@ -197,6 +209,8 @@ export default function CartDrawer() {
                                                 <div className="flex items-center gap-4 mt-3">
                                                     <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden h-8">
                                                         <button
+                                                            disabled={loading}
+                                                            aria-label="Reducir cantidad"
                                                             onClick={() => updateQuantity(item.id, item.quantity - 1)}
                                                             className="px-2 hover:bg-gray-50 text-gray-500 border-r"
                                                         >
@@ -204,6 +218,8 @@ export default function CartDrawer() {
                                                         </button>
                                                         <span className="px-3 text-sm font-bold text-navy w-8 text-center">{translate(item.quantity)}</span>
                                                         <button
+                                                            disabled={loading || item.quantity >= Math.min(item.availableStock ?? 0, 20)}
+                                                            aria-label="Aumentar cantidad"
                                                             onClick={() => updateQuantity(item.id, item.quantity + 1)}
                                                             className="px-2 hover:bg-gray-50 text-gray-500 border-l"
                                                         >
@@ -211,6 +227,8 @@ export default function CartDrawer() {
                                                         </button>
                                                     </div>
                                                     <button
+                                                        disabled={loading}
+                                                        aria-label="Quitar artículo"
                                                         onClick={() => removeItem(item.id)}
                                                         className="text-gray-400 hover:text-red-500 transition-colors"
                                                     >
@@ -224,6 +242,8 @@ export default function CartDrawer() {
                             ))}
                         </div>
 
+                        {orderError && <p role="alert" className="mx-6 rounded-lg bg-red-50 p-3 text-sm text-red-700">{translate(orderError)}</p>}
+                        {cart.some(i => i.availableStock !== undefined && i.quantity > i.availableStock) && <p role="alert" className="mx-6 py-2 text-sm text-red-700">{translate("Hay tallas sin suficientes unidades. Reduce la cantidad o quita el artículo agotado.")}</p>}
                         {/* Footer / Checkout */}
                         {translate(cart.length > 0 && (
                             <div className="bg-gray-50 px-6 py-6 border-t font-heading">
@@ -233,9 +253,10 @@ export default function CartDrawer() {
                                             <span>{translate("Subtotal")}</span>
                                             <span>{translate(totalPrice.toFixed(2))}{translate("€")}</span>
                                         </div>
-                                        <p className="text-sm text-gray-500 mb-6 font-sans">{translate("Enviarás una solicitud. La academia confirmará disponibilidad, entrega y forma de pago.")}</p>
+                                        <p className="text-sm text-gray-500 mb-6 font-sans">{translate("Al enviar se reservarán las unidades disponibles. La academia coordinará la entrega y el pago; enviar el pedido no realiza ningún cargo.")}</p>
                                         <Button
-                                            onClick={() => setIsCheckout(true)}
+                                            onClick={async () => { if (await refreshAvailability() || sessionStorage.getItem('academy_order_attempt')) { setOrderError(''); setIsCheckout(true) } }}
+                                            disabled={stockChecking || loading}
                                             className="w-full h-14 bg-navy hover:bg-navy-light text-white font-bold uppercase tracking-wider rounded-2xl shadow-xl flex items-center justify-center gap-3"
                                         >
                                             <ClipboardCheck className="h-5 w-5" /> {translate(" Solicitar pedido")}</Button>
@@ -244,10 +265,10 @@ export default function CartDrawer() {
                                     <Button
                                         form="checkout-form"
                                         type="submit"
-                                        disabled={loading}
+                                        disabled={loading || stockChecking}
                                         className="w-full h-14 bg-primary hover:bg-primary-dark text-white font-bold uppercase tracking-wider rounded-2xl shadow-xl flex items-center justify-center gap-3"
                                     >
-                                        {translate(loading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Enviar solicitud")}
+                                        {translate(loading || stockChecking ? <Loader2 className="h-5 w-5 animate-spin" /> : "Enviar solicitud")}
                                     </Button>
                                 ))}
                             </div>

@@ -1,94 +1,29 @@
 'use client'
-import { useViewOnly } from '@/components/admin/view-only'
-import { useT } from '@/lib/i18n/client'
-
 
 import { useState } from 'react'
-import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { ShoppingCart } from "lucide-react"
-import { useCart } from "@/context/cart-context"
+import { ShoppingCart } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useCart } from '@/context/cart-context'
+import { useViewOnly } from '@/components/admin/view-only'
+import { useT } from '@/lib/i18n/client'
+import { sizeAvailable, type StoreProduct } from '@/lib/store-inventory'
 
-type Product = {
-    id: string;
-    name: string;
-    description: string;
-    price: number;
-    image_url: string;
-    sizes: string[];
-    stock: number;
-}
-
-export function ProductCard({ product }: { product: Product }) {
-    const viewOnly = useViewOnly()
-    const translate = useT()
-
-    const { addToCart } = useCart()
-    const [selectedSize, setSelectedSize] = useState<string>(product.sizes && product.sizes.length > 0 ? product.sizes[0] : '')
-
-    const handleAddToCart = () => {
-        addToCart({
-            product_id: product.id,
-            name: product.name,
-            price: product.price,
-            size: selectedSize || 'Única',
-            quantity: 1,
-            image_url: product.image_url || '/logo-academy.png'
-        })
-    }
-
-    return (
-        <Card className="overflow-hidden flex flex-col group hover:shadow-xl transition-all border-slate-200/60">
-            <div className="aspect-square bg-slate-100 relative overflow-hidden">
-                <img
-                    src={product.image_url || '/logo-academy.png'}
-                    alt={translate(product.name)}
-                    className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500"
-                />
-                <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-sm font-black text-slate-900 shadow-sm">
-                    {translate(product.price.toFixed(2))} {translate(" €")}</div>
-                {translate(product.stock <= 0 && (
-                    <div className="absolute inset-0 bg-white/40 backdrop-blur-[2px] flex items-center justify-center">
-                        <span className="bg-red-600 text-white font-bold px-4 py-2 rounded-full transform -rotate-12 shadow-lg tracking-widest uppercase">
-                            {translate("Agotado")}</span>
-                    </div>
-                ))}
-            </div>
-            <CardHeader className="pb-2">
-                <CardTitle className="text-lg font-bold">{translate(product.name)}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex-grow space-y-4">
-                <p className="text-sm text-muted-foreground">{translate(product.description)}</p>
-
-                {translate(product.sizes && product.sizes.length > 0 && (
-                    <div className="space-y-2">
-                        <span className="text-xs font-bold text-slate-500 uppercase">{translate("Talla")}</span>
-                        <div className="flex flex-wrap gap-2">
-                            {translate(product.sizes.map(size => (
-                                <button
-                                    key={size}
-                                    onClick={() => setSelectedSize(size)}
-                                    className={`h-8 min-w-[2rem] px-2 text-xs font-bold rounded-md border transition-colors ${
-                                        selectedSize === size
-                                        ? 'border-gold bg-gold text-navy'
-                                        : 'border-slate-200 bg-white text-slate-600 hover:border-gold hover:text-navy'
-                                    }`}
-                                >
-                                    {translate(size)}
-                                </button>
-                            )))}
-                        </div>
-                    </div>
-                ))}
-            </CardContent>
-            <CardFooter className="pt-0">
-                <Button
-                    onClick={handleAddToCart}
-                    disabled={viewOnly || product.stock <= 0}
-                    className="w-full border-none bg-gold font-bold text-navy shadow-md shadow-gold/20 hover:bg-gold-light"
-                >
-                    <ShoppingCart className="mr-2 h-4 w-4" /> {translate(" Añadir al carrito")}</Button>
-            </CardFooter>
-        </Card>
-    )
+export function ProductCard({ product }: { product: StoreProduct }) {
+  const t = useT(), viewOnly = useViewOnly()
+  const { addToCart, items } = useCart()
+  const [size, setSize] = useState(product.sizes.length === 1 ? product.sizes[0] : '')
+  const available = sizeAvailable(product, size)
+  const inCart = items.find(item => item.product_id === product.id && item.size === size)?.quantity || 0
+  return <article className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={product.image_url || '/logo-academy.png'} alt={product.name} className="aspect-square w-full object-cover" />
+    <div className="flex flex-1 flex-col gap-4 p-5"><div className="flex items-start justify-between gap-3"><h3 className="text-lg font-bold text-navy">{product.name}</h3><strong className="whitespace-nowrap text-navy">{Number(product.price).toFixed(2)} €</strong></div>
+      <p className="flex-1 whitespace-pre-line text-sm text-slate-600">{product.description}</p>
+      <label className="space-y-2 text-sm font-semibold text-navy"><span>{t('Talla')}</span><select aria-label={`${t('Talla')} · ${product.name}`} value={size} onChange={e => setSize(e.target.value)} className="min-h-11 w-full rounded-lg border bg-white px-3">
+        <option value="">{t('Elige una talla')}</option>{product.sizes.map(s => <option key={s} value={s} disabled={sizeAvailable(product, s) === 0}>{s}{sizeAvailable(product, s) === 0 ? ` · ${t('Agotada')}` : ''}</option>)}
+      </select></label>
+      <p className="min-h-5 text-sm text-slate-600" role="status">{product.stock === 0 ? t('Producto agotado') : size ? available === 0 ? t('Esta talla está agotada') : `${available} ${t('unidades disponibles')}${inCart ? ` · ${inCart} ${t('en tu carrito')}` : ''}` : t('Selecciona la talla para ver las unidades disponibles.')}</p>
+      <Button disabled={viewOnly || !size || available <= inCart || inCart >= 20} onClick={() => addToCart({ product_id: product.id, name: product.name, price: Number(product.price), size, quantity: 1, availableStock: available, image_url: product.image_url || '/logo-academy.png' })} className="min-h-11 w-full bg-gold font-bold text-navy"><ShoppingCart className="mr-2 h-4 w-4" />{t('Añadir al carrito')}</Button>
+    </div>
+  </article>
 }

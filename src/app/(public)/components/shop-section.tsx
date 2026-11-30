@@ -2,17 +2,15 @@
 import { useT } from '@/lib/i18n/client'
 
 
-import Image from "next/image"
+import { ProductCard } from "@/components/portal/product-card"
 import { Button } from "@/components/ui/button"
-import { useCart } from "@/context/cart-context"
-import { ShoppingCart, Plus, ArrowRight } from "lucide-react"
+import { ArrowRight } from "lucide-react"
 import Link from "next/link"
 import type { StoreProduct } from "@/lib/public-catalog"
 
 export default function ShopSection({ products }: { products: StoreProduct[] }) {
     const translate = useT()
 
-    const { addToCart } = useCart()
 
     return (
         <section id="tienda" className="py-24 bg-white relative overflow-hidden">
@@ -39,41 +37,7 @@ export default function ShopSection({ products }: { products: StoreProduct[] }) 
                     </div>
                 ) : <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
                     {translate(products.map((product) => (
-                        <div key={product.id} className="group flex flex-col bg-gray-50 rounded-3xl overflow-hidden border border-gray-100 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300">
-                            <div className="relative aspect-square overflow-hidden bg-gray-200">
-                                <Image
-                                    src={product.image_url || '/logo-academy.png'}
-                                    alt={translate(product.name)}
-                                    fill
-                                    className="object-cover group-hover:scale-110 transition-transform duration-500"
-                                />
-                                <div className="absolute inset-0 bg-navy/20 group-hover:bg-transparent transition-colors duration-300" />
-                                <div className="absolute bottom-4 right-4 translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
-                                    <Button
-                                        onClick={() => addToCart({ product_id: product.id, name: product.name, price: product.price, size: product.sizes?.[0] || 'Única', quantity: 1, image_url: product.image_url || '/logo-academy.png' })}
-                                        size="icon"
-                                        className="h-12 w-12 rounded-full bg-gold hover:bg-gold/90 text-navy shadow-lg"
-                                    >
-                                        <Plus className="h-6 w-6" />
-                                    </Button>
-                                </div>
-                            </div>
-                            <div className="p-6 flex-1 flex flex-col">
-                                <div className="flex justify-between items-start mb-2">
-                                    <h3 className="font-heading text-xl font-bold text-navy uppercase leading-tight">{translate(product.name)}</h3>
-                                    <span className="font-heading text-xl font-bold text-primary">
-                                        {translate(product.price.toFixed(2))}{translate("€")}</span>
-                                </div>
-                                <p className="text-gray-500 text-sm mb-6 flex-1">
-                                    {translate(product.description)}
-                                </p>
-                                <Button
-                                    onClick={() => addToCart({ product_id: product.id, name: product.name, price: product.price, size: product.sizes?.[0] || 'Única', quantity: 1, image_url: product.image_url || '/logo-academy.png' })}
-                                    className="w-full bg-navy hover:bg-navy-light text-white font-heading font-bold uppercase tracking-wider rounded-xl h-11"
-                                >
-                                    <ShoppingCart className="mr-2 h-4 w-4" /> {translate(" Añadir al carrito")}</Button>
-                            </div>
-                        </div>
+                        <ProductCard key={product.id} product={product} />
                     )))}
                 </div>)}
 

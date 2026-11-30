@@ -2,73 +2,38 @@
 
 import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/lib/auth'
+import { productSchema } from '@/lib/store-inventory'
 import { z } from 'zod'
 
-const ProductSchema = z.object({
-    id: z.string().uuid().optional(),
-    name: z.string().trim().min(2).max(120),
-    description: z.string().trim().max(1000),
-    price: z.number().min(0),
-    stock: z.number().int().min(0),
-    sizes: z.array(z.string().trim().min(1).max(20)).max(20),
-    image_url: z.string().url().refine((value) => value.startsWith('https://')),
-    is_active: z.boolean()
-})
-
-function productImagePath(url?: string | null) {
-    if (!url) return null
-    const marker = '/product-images/'
-    const index = url.indexOf(marker)
-    if (index < 0) return null
-    try {
-        return decodeURIComponent(url.slice(index + marker.length).split('?')[0])
-    } catch {
-        return null
-    }
+function refreshShop() {
+  for (const path of ['/admin/tienda', '/portal/tienda', '/tienda', '/']) revalidatePath(path)
 }
-
-export async function upsertProduct(data: {
-    id?: string;
-    name: string;
-    description: string;
-    price: number;
-    stock: number;
-    sizes: string[];
-    image_url: string;
-    is_active: boolean;
-}) {
-    const { supabase } = await requireAdmin()
-    const parsed = ProductSchema.safeParse(data)
-    if (!parsed.success) return { success: false, error: 'Datos del producto inválidos' }
-    data = parsed.data
-
-    if (data.id) {
-        const { data: previous } = await supabase.from('store_products').select('image_url').eq('id', data.id).single()
-        const { error } = await supabase.from('store_products').update(data).eq('id', data.id)
-        if (error) return { success: false, error: error.message }
-        if (previous?.image_url !== data.image_url) {
-            const oldPath = productImagePath(previous?.image_url)
-            if (oldPath) await supabase.storage.from('product-images').remove([oldPath])
-        }
-    } else {
-        const { error } = await supabase.from('store_products').insert(data)
-        if (error) return { success: false, error: error.message }
-    }
-
-    revalidatePath('/admin/tienda')
-    revalidatePath('/portal/tienda')
-    return { success: true }
+export async function upsertProduct(input: unknown) {
+  const { supabase } = await requireAdmin()
+  const parsed = productSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message || 'Datos del producto inválidos.' }
+  const { id, updated_at, ...data } = parsed.data
+  // Conditional update prevents an old admin form from overwriting a new order's stock.
+  const query = id ? supabase.from('store_products').update(data).eq('id', id).eq('updated_at', updated_at!) : supabase.from('store_products').insert(data)
+  const { data: saved, error } = await query.select('id').maybeSingle()
+  if (error) return { success: false, error: error.message.startsWith('Hay pedidos pendientes') ? error.message : 'No se pudo guardar el producto. Revisa las tallas y las existencias.' }
+  refreshShop()
+  if (!saved) return { success: false, error: 'El producto o su stock han cambiado. Cierra este formulario y vuelve a abrirlo antes de guardar.' }
+  return { success: true }
 }
-
-export async function deleteProduct(id: string) {
-    const { supabase } = await requireAdmin()
-    const { data: product } = await supabase.from('store_products').select('image_url').eq('id', id).single()
-    const { error } = await supabase.from('store_products').delete().eq('id', id)
-    if (error) return { success: false, error: error.message }
-    const path = productImagePath(product?.image_url)
-    if (path) await supabase.storage.from('product-images').remove([path])
-
-    revalidatePath('/admin/tienda')
-    revalidatePath('/portal/tienda')
-    return { success: true }
+export async function hideProduct(id: string) {
+  const { supabase } = await requireAdmin()
+  if (!z.string().uuid().safeParse(id).success) return { success: false, error: 'Producto no válido.' }
+  const { error } = await supabase.from('store_products').update({ is_active: false }).eq('id', id)
+  if (error) return { success: false, error: 'No se pudo ocultar el producto.' }
+  refreshShop()
+  return { success: true }
+}
+export async function manageStoreOrder(id: string, status: 'completed' | 'cancelled') {
+  const { supabase } = await requireAdmin()
+  if (!z.string().uuid().safeParse(id).success || !['completed','cancelled'].includes(status)) return { success: false, error: 'Pedido o estado no válido.' }
+  const { error } = await supabase.rpc('manage_store_order', { order_input: id, status_input: status })
+  if (error) return { success: false, error: 'No se pudo cambiar el estado. Comprueba si ya se entregó o tiene cobros pendientes de revisar.' }
+  refreshShop(); revalidatePath('/admin/finanzas')
+  return { success: true }
 }
