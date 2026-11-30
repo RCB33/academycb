@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation'
 import { MonthlyCalendar, CalendarEvent } from '@/components/ui/monthly-calendar'
 import { CalendarDays } from 'lucide-react'
 import { PortalPageHeader } from '@/components/portal/portal-page-header'
+import { readPortalCalendar } from '@/lib/portal-calendar-read'
+import { CalendarUnavailable } from '@/components/portal/calendar-unavailable'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,6 +37,7 @@ export default async function FamilyCalendarPage() {
     // 3. RLS returns only family-visible events related to the guardian's
     // children (team, campus, tournament or general family event).
     let events: CalendarEvent[] = []
+    let calendarFailed = false
     if (childIds.length > 0) {
         const rangeStart = new Date()
         rangeStart.setMonth(rangeStart.getMonth() - 6)
@@ -49,9 +52,11 @@ export default async function FamilyCalendarPage() {
             .lt('start_date', rangeEnd.toISOString())
             .gt('end_date', rangeStart.toISOString())
             .order('start_date', { ascending: true })
+            .order('id')
 
         if (scope) eventsQuery = eventsQuery.or(familyViewCalendarFilter(scope))
-        const { data: rawEvents } = await eventsQuery
+        const { data: rawEvents, failed } = await readPortalCalendar((from, to) => eventsQuery.range(from, to))
+        calendarFailed = failed
         events = (rawEvents || []).filter(event => !scope || familyViewEventVisible(event,scope)).map((event) => ({
             id: event.id,
             title: event.title,
@@ -68,7 +73,7 @@ export default async function FamilyCalendarPage() {
         <div className="max-w-6xl mx-auto space-y-6">
             <PortalPageHeader icon={<CalendarDays className="h-6 w-6" />} title={translate("Mi calendario")} description={translate("Entrenamientos, partidos, campus y torneos de tus jugadores en un único lugar.")} />
 
-            {translate(childIds.length === 0 ? (
+            {calendarFailed ? <CalendarUnavailable /> : translate(childIds.length === 0 ? (
                 <div className="bg-white p-8 text-center rounded-xl border border-dashed text-slate-500">
                     {translate("No tienes alumnos vinculados actualmente, por lo que el calendario está vacío.")}</div>
             ) : events.length === 0 ? (

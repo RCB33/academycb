@@ -1774,5 +1774,8 @@
   "Calendario desde la incorporación; puede incluir meses ya pagados.": "Schedule from the start date; it may include months already paid.",
   "Secretaría está revisando los pagos anteriores de tu incorporación. Los recibos todavía pueden incluir meses ya abonados. No repitas pagos; te confirmaremos el saldo pendiente.": "Academy is reviewing previous payments from your start date. Receipts may still include months already paid. Do not repeat payments; we will confirm the remaining balance.",
   "Importe inicial a revisar": "Initial amount to review",
-  "Hay una incorporación anterior. Secretaría revisará los pagos ya realizados antes de confirmar el saldo o preparar enlaces de tarjeta. Las cuotas previstas pueden incluir meses ya pagados; no los abones otra vez.": "There is a past start date. Academy will review previous payments before confirming the balance or preparing card links. Estimated fees may include months already paid; do not pay them again."
+  "Hay una incorporación anterior. Secretaría revisará los pagos ya realizados antes de confirmar el saldo o preparar enlaces de tarjeta. Las cuotas previstas pueden incluir meses ya pagados; no los abones otra vez.": "There is a past start date. Academy will review previous payments before confirming the balance or preparing card links. Estimated fees may include months already paid; do not pay them again.",
+  "No hemos podido cargar el calendario. El resto de tu información sigue disponible.": "We could not load the calendar. The rest of your information is still available.",
+  "Cargando calendario…": "Loading calendar…",
+  "Volver a cargar calendario": "Reload calendar"
 }

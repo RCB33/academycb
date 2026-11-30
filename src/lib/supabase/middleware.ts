@@ -71,6 +71,14 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
+  // Refresh/removal cookies must survive redirects, including an expired
+  // session's redirect to login. Otherwise the browser retries stale tokens.
+  const redirectWithSession = (url: URL) => {
+    const response = NextResponse.redirect(url)
+    supabaseResponse.cookies.getAll().forEach(cookie => response.cookies.set(cookie))
+    return response
+  }
+
   const pathname = request.nextUrl.pathname
 
   // Previewing another area never turns an administrator into its account owner.
@@ -107,7 +115,7 @@ export async function updateSession(request: NextRequest) {
       url.pathname = (profile?.role==='guardian' && portalReturnPath(request.nextUrl.searchParams.get('next'))) || getRoleHome(isAppRole(profile?.role) ? profile.role : null)
       if ((!profile?.role || profile.role === 'guardian') && !await hasFamilyPortalAccess(supabase, user)) url.pathname = '/inscripcion/estado'
       url.search = ''
-      return NextResponse.redirect(url)
+      return redirectWithSession(url)
     }
     return supabaseResponse
   }
@@ -119,7 +127,7 @@ export async function updateSession(request: NextRequest) {
     url.search = ''
     const returnTo=portalReturnPath(pathname)
     if(returnTo)url.searchParams.set('next',returnTo)
-    return NextResponse.redirect(url)
+    return redirectWithSession(url)
   }
 
   // --- Internal routes: every role receives only its explicit work area ---
@@ -134,7 +142,7 @@ export async function updateSession(request: NextRequest) {
     if (!canAccessAdminPath(role, pathname)) {
       const url = request.nextUrl.clone()
       url.pathname = getRoleHome(role)
-      return NextResponse.redirect(url)
+      return redirectWithSession(url)
     }
     return supabaseResponse
   }
@@ -151,7 +159,7 @@ export async function updateSession(request: NextRequest) {
     if (!profile?.role || !allowedRoles.includes(profile.role)) {
       const url = request.nextUrl.clone()
       url.pathname = getRoleHome(isAppRole(profile?.role) ? profile.role : null)
-      return NextResponse.redirect(url)
+      return redirectWithSession(url)
     }
     return supabaseResponse
   }
@@ -169,12 +177,12 @@ export async function updateSession(request: NextRequest) {
       const url = request.nextUrl.clone()
       url.pathname = '/inscripcion/estado'
       url.search = ''
-      return NextResponse.redirect(url)
+      return redirectWithSession(url)
     }
     if (role && role !== 'guardian' && role !== 'admin') {
       const url = request.nextUrl.clone()
       url.pathname = getRoleHome(role)
-      return NextResponse.redirect(url)
+      return redirectWithSession(url)
     }
   }
 

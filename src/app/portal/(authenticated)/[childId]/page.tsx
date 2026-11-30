@@ -9,6 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { AttendanceRing } from '@/components/portal/attendance-ring'
 import { attendanceSummary } from '@/lib/attendance-summary'
 import { adminReadAll } from '@/lib/admin-read-all'
+import { readPortalCalendar } from '@/lib/portal-calendar-read'
+import { CalendarUnavailable } from '@/components/portal/calendar-unavailable'
 import { Button } from '@/components/ui/button'
 import { Activity, AlertCircle, CalendarDays, Medal, Trophy } from 'lucide-react'
 import { PlayerProfileDetails } from '@/components/portal/player-profile-details'
@@ -81,9 +83,11 @@ export default async function ChildPage({ params }: { params: Promise<{ childId:
     // RLS limits the result to this family. We then narrow it to this player,
     // so siblings do not accidentally share the same "next event" card.
     const now = new Date().toISOString()
-    const { data: upcomingEvents } = await adminReadAll((f,t)=>supabase
+    const { data: upcomingEvents, failed: calendarFailed } = await readPortalCalendar((f,t)=>supabase
         .from('calendar_events')
         .select('*')
+        .eq('visibility', 'families')
+        .neq('status', 'cancelled')
         .gte('start_date', now)
         .order('start_date', { ascending: true })
         .order('id').range(f,t))
@@ -136,7 +140,7 @@ export default async function ChildPage({ params }: { params: Promise<{ childId:
                         <div className="flex justify-between items-start">
                             <div>
                                 <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-gold">{translate("Próximo evento")}</p>
-                                {translate(nextEvent ? (
+                                {calendarFailed ? <CalendarUnavailable /> : translate(nextEvent ? (
                                     <>
                                         <h3 className="text-xl font-black mb-1">{translate(nextEvent.title)}</h3>
                                         <p className="text-slate-300 text-sm flex items-center gap-1.5 mb-4">

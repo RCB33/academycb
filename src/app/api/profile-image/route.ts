@@ -9,7 +9,7 @@ export async function GET(request: Request) {
     if (!user) return new Response(null, { status: 401 })
     const storedUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/profile_images/${path}`
     // RLS must authorize an actual record referencing the image before elevated storage access.
-    const checks = await Promise.all(['children', 'workers', 'profiles'].map(table =>
+    const checks = await Promise.all(['children', 'workers'].map(table =>
         supabase.from(table).select('id').eq('avatar_url', storedUrl).limit(1)
     ))
     if (!checks.some(result => !result.error && result.data?.length)) return new Response(null, { status: 403 })

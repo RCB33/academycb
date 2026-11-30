@@ -17,6 +17,7 @@ const levels = {
     'email.queue_failed': 'error',
     'email.delivery_failed': 'error',
     'portal.visit_failed': 'error',
+    'portal.calendar_failed': 'error',
     'billing.checkout_failed': 'error',
     'billing.reservation_rejected': 'warn',
     'stripe.configuration_failed': 'error',

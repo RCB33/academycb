@@ -1774,5 +1774,8 @@
   "Calendario desde la incorporación; puede incluir meses ya pagados.": "Calendari des de la incorporació; pot incloure mesos ja pagats.",
   "Secretaría está revisando los pagos anteriores de tu incorporación. Los recibos todavía pueden incluir meses ya abonados. No repitas pagos; te confirmaremos el saldo pendiente.": "Secretaria està revisant els pagaments anteriors de la teva incorporació. Els rebuts encara poden incloure mesos ja abonats. No repeteixis pagaments; et confirmarem el saldo pendent.",
   "Importe inicial a revisar": "Import inicial per revisar",
-  "Hay una incorporación anterior. Secretaría revisará los pagos ya realizados antes de confirmar el saldo o preparar enlaces de tarjeta. Las cuotas previstas pueden incluir meses ya pagados; no los abones otra vez.": "Hi ha una incorporació anterior. Secretaria revisarà els pagaments ja realitzats abans de confirmar el saldo o preparar enllaços de targeta. Les quotes previstes poden incloure mesos ja pagats; no els abonis una altra vegada."
+  "Hay una incorporación anterior. Secretaría revisará los pagos ya realizados antes de confirmar el saldo o preparar enlaces de tarjeta. Las cuotas previstas pueden incluir meses ya pagados; no los abones otra vez.": "Hi ha una incorporació anterior. Secretaria revisarà els pagaments ja realitzats abans de confirmar el saldo o preparar enllaços de targeta. Les quotes previstes poden incloure mesos ja pagats; no els abonis una altra vegada.",
+  "No hemos podido cargar el calendario. El resto de tu información sigue disponible.": "No hem pogut carregar el calendari. La resta de la teva informació continua disponible.",
+  "Cargando calendario…": "Carregant calendari…",
+  "Volver a cargar calendario": "Tornar a carregar el calendari"
 }
