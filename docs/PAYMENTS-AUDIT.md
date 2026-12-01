@@ -1,3 +1,11 @@
+## Solicitudes para responsables de Campus y Torneos — 1 diciembre 2026
+
+- Campus del trabajador muestra solicitudes nuevas/contactadas/en trámite aunque todavía no exista un niño inscrito, separadas del listado de participantes. Filtros de revisión, datos operativos y autorizaciones, validación de participación, grupo y notas. Matrículas/cargos permanecen en la aceptación administrativa; validar no genera ni confirma pagos, ni envía correos.
+- Revisiones de Campus y Torneos visibles en cada solicitud de administración, además del espacio del equipo. Torneos incluye también solicitudes antiguas sin snapshot de viaje; no permite revisar las descartadas. Mantiene selección de sección en servidor; no hay acceso cruzado entre responsables.
+- Migración `20261201102945_campus_worker_request_reviews.sql`: tabla con RLS, lectura admin, RPC SECURITY INVOKER solo service_role. Comprueba actor/rol/trabajador/sección, bloquea y comprueba la solicitud Campus, rechaza cerradas y conserva datos y consentimientos originales. DTO del trabajador excluye importes, forma de pago, snapshot y número de tarjeta sanitaria.
+- SQL remoto con fixtures y rollback: revisión guardada, solicitud intacta, permiso/sección/servicio/cierre/revocación, RPC no pública y digest de pagos intacto. Pruebas mock de acción y DTO; regresión de permisos Torneos. Navegador local móvil/escritorio: formulario, guardado, persistencia, revisión visible en administración, revocación en formulario abierto y denegación de otra sección. Solicitud QA aislada: outbox/notificaciones retirados en la misma transacción de preparación antes del commit; solicitud/cuenta/revisión eliminadas al terminar. Ninguna solicitud real validada por las pruebas.
+- Build, TypeScript y lint sin errores. Baseline de pagos antes/después: 224, digest `a6bd9b4ec5fdc2c3bd5f77bb0068f879`. Sin cambios de Stripe ni pruebas de cobro/entrega real de correos.
+
 ## Padres inscritos: primer pago mensual y tarjeta guardada — 30 noviembre 2026
 
 ## Responsable de secciones — 1 diciembre 2026

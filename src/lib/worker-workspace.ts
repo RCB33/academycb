@@ -24,7 +24,7 @@ export async function getSportApplicants(): Promise<SportApplicant[]> {
     const {admin} = await requireWorkerAccess('tournaments')
     const [events,requests,entries,children,tournaments,roster] = await Promise.all([
         adminReadAll((from,to)=>admin.from('event_registrations').select('id,details,tournaments').neq('status','cancelled').order('id').range(from,to)),
-        adminReadAll((from,to)=>admin.from('enrollment_requests').select('id,child_name,birth_date,guardian_name,phone,email,activity_name,accepted_child_id,tournament_details').eq('service','tournament').not('tournament_details','is',null).order('id').range(from,to)),
+        adminReadAll((from,to)=>admin.from('enrollment_requests').select('id,child_name,birth_date,guardian_name,phone,email,activity_name,accepted_child_id,tournament_details').eq('service','tournament').neq('status','lost').order('id').range(from,to)),
         adminReadAll((from,to)=>admin.from('tournament_sport_entries').select('id,registration_id,request_id,player_id,child_id,tournament_key,status,team,note,documents_checked,updated_at').order('id').range(from,to)),
         // Only children in a nomination are projected; no Academy directory leakage
         // to workers who have Torneos but not Academy.

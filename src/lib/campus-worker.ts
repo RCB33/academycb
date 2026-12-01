@@ -1,0 +1,31 @@
+import 'server-only'
+import { requireWorkerAccess } from '@/lib/worker-access'
+import { adminReadAll } from '@/lib/admin-read-all'
+
+export type CampusReview = {status:'pending'|'validated'|'declined';group_name:string;note:string;documents_checked:boolean;updated_at:string}
+export type WorkerCampusRequest = {
+ id:string;child_name:string;birth_date:string;guardian_name:string;email:string;phone:string;activity_name:string;
+ created_at:string;closed:boolean;enrolled:boolean;discarded:boolean;weeks:string[];club:string;position:string;size:string;
+ allergies:string;medical_consent:string;image_consent:string;preferences:string;review:CampusReview|null;
+}
+const text=(v:unknown)=>typeof v==='string'?v:''
+const object=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{}
+
+export async function getWorkerCampusRequests():Promise<WorkerCampusRequest[]> {
+ const {admin}=await requireWorkerAccess('campus')
+ const [requests,reviews,links]=await Promise.all([
+  adminReadAll((from,to)=>admin.from('enrollment_requests').select('id,child_name,birth_date,guardian_name,email,phone,activity_name,created_at,status,campus_details').eq('service','campus').order('created_at',{ascending:false}).order('id').range(from,to)),
+  adminReadAll((from,to)=>admin.from('campus_request_reviews').select('request_id,status,group_name,note,documents_checked,updated_at').order('request_id').range(from,to)),
+  adminReadAll((from,to)=>admin.from('campus_request_links').select('request_id').order('request_id').range(from,to)),
+ ])
+ return requests.data.map(r=>{
+  const d=object(r.campus_details),review=reviews.data.find(v=>v.request_id===r.id)
+  const enrolled=r.status==='enrolled'||links.data.some(v=>v.request_id===r.id)
+  // Whitelist the operational details: never serialize the request's financial
+  // snapshot, consent text, health-card identifier or administrative notes.
+  return {id:r.id,child_name:r.child_name,birth_date:r.birth_date,guardian_name:r.guardian_name,email:r.email,phone:r.phone,activity_name:r.activity_name,created_at:r.created_at,
+   closed:enrolled||r.status==='lost',enrolled,discarded:r.status==='lost',
+   weeks:Array.isArray(d.weeks)?d.weeks.filter((w):w is string=>typeof w==='string'):[],club:text(d.team),position:text(d.role),size:text(d.size),allergies:text(d.allergies),medical_consent:text(d.medical_consent),image_consent:text(d.image_consent),preferences:text(d.preferences),
+   review:review?{status:review.status as CampusReview['status'],group_name:review.group_name,note:review.note,documents_checked:review.documents_checked,updated_at:review.updated_at}:null}
+ })
+}

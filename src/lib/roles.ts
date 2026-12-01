@@ -62,5 +62,5 @@ export function getRoleLabel(role: AppRole | null | undefined) {
     }
 }
 
-export const WORKER_SECTIONS = [{value:'academy',label:'Academy',description:'Consultar jugadores y su perfil deportivo.'},{value:'campus',label:'Campus',description:'Consultar participantes y organización del campus.'},{value:'tournaments',label:'Torneos',description:'Revisar solicitudes, validar deportivamente y organizar convocatorias.'}] as const
+export const WORKER_SECTIONS = [{value:'academy',label:'Academy',description:'Consultar jugadores y su perfil deportivo.'},{value:'campus',label:'Campus',description:'Revisar y validar solicitudes, consultar participantes y organizar el campus.'},{value:'tournaments',label:'Torneos',description:'Revisar solicitudes, validar deportivamente y organizar convocatorias.'}] as const
 export type WorkerSection = (typeof WORKER_SECTIONS)[number]['value']

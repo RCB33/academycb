@@ -18,7 +18,7 @@ export async function saveSportReview(input:z.infer<typeof ReviewSchema>) {
         } else {
             const table=source==='event'?'event_registrations':source==='player'?'tournament_players':'enrollment_requests'
             let query=admin.from(table).select('id').eq('id',id)
-            if(source==='request') query=query.eq('service','tournament').not('tournament_details','is',null)
+            if(source==='request') query=query.eq('service','tournament').neq('status','lost')
             if(source==='event'||source==='player') query=query.neq('status','cancelled')
             const {data,error}=await query.single()
             if(error||!data) throw new Error('La solicitud no está disponible.')
@@ -27,6 +27,8 @@ export async function saveSportReview(input:z.infer<typeof ReviewSchema>) {
             if(saved.error) throw new Error('No se pudo guardar la validación.')
         }
         revalidatePath('/equipo/torneos')
+        revalidatePath('/admin/torneos/inscripciones')
+        revalidatePath('/admin/torneos/solicitudes')
         return {success:true}
     } catch(error) {return {error:error instanceof Error?error.message:'No se pudo guardar.'}}
 }
@@ -42,6 +44,8 @@ export async function nominateAcademyPlayer(input:{child_id:string;tournament_ke
         const saved=await admin.from('tournament_sport_entries').insert({...parsed.data,updated_by:user.id})
         if(saved.error) return {error:saved.error.code==='23505'?'Este jugador ya está convocado a ese torneo.':'No se pudo guardar la convocatoria.'}
         revalidatePath('/equipo/torneos')
+        revalidatePath('/admin/torneos/inscripciones')
+        revalidatePath('/admin/torneos/solicitudes')
         return {success:true}
     } catch(error) {return {error:error instanceof Error?error.message:'No se pudo convocar.'}}
 }
