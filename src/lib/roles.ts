@@ -1,4 +1,4 @@
-export const APP_ROLES = ['admin', 'staff', 'finance', 'marketing', 'guardian', 'coach'] as const
+export const APP_ROLES = ['admin', 'staff', 'finance', 'marketing', 'guardian', 'coach', 'section_manager'] as const
 
 export type AppRole = (typeof APP_ROLES)[number]
 // Solo un administrador ya autenticado puede asignar estos roles desde la
@@ -11,6 +11,7 @@ export const WORKER_ACCESS_ROLES: Array<{
     label: string
     description: string
 }> = [
+    { value: 'section_manager', label: 'Responsable de secciones', description: 'Solo las secciones marcadas. Gestión deportiva sin finanzas ni configuración general.' },
     { value: 'admin', label: 'Administrador total', description: 'Acceso completo a gestión, finanzas, ajustes, usuarios y permisos. Asignar solo a personal de máxima confianza.' },
     { value: 'coach', label: 'Entrenador', description: 'Acceso deportivo compartido: todos los jugadores, sesiones, asistencia y evaluaciones. Sin finanzas.' },
     { value: 'staff', label: 'Coordinación', description: 'Gestiona el calendario general y la operativa diaria.' },
@@ -26,6 +27,8 @@ export function getRoleHome(role: AppRole | null | undefined) {
     switch (role) {
         case 'admin':
             return '/admin/dashboard'
+        case 'section_manager':
+            return '/equipo'
         case 'staff':
             return '/admin/calendario'
         case 'finance':
@@ -49,6 +52,7 @@ export function canAccessAdminPath(role: AppRole | null | undefined, pathname: s
 
 export function getRoleLabel(role: AppRole | null | undefined) {
     switch (role) {
+        case 'section_manager': return 'Responsable de secciones'
         case 'admin': return 'Administrador'
         case 'staff': return 'Coordinación'
         case 'finance': return 'Finanzas'
@@ -57,3 +61,6 @@ export function getRoleLabel(role: AppRole | null | undefined) {
         default: return 'Familia'
     }
 }
+
+export const WORKER_SECTIONS = [{value:'academy',label:'Academy',description:'Consultar jugadores y su perfil deportivo.'},{value:'campus',label:'Campus',description:'Consultar participantes y organización del campus.'},{value:'tournaments',label:'Torneos',description:'Revisar solicitudes, validar deportivamente y organizar convocatorias.'}] as const
+export type WorkerSection = (typeof WORKER_SECTIONS)[number]['value']

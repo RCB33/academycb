@@ -130,6 +130,16 @@ export async function updateSession(request: NextRequest) {
     return redirectWithSession(url)
   }
 
+  // The employee area has its own server-side per-section guards on every read/action.
+  if (pathname === '/equipo' || pathname.startsWith('/equipo/')) {
+    const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+    const role = isAppRole(profile?.role) ? profile.role : null
+    if (role !== 'admin' && role !== 'section_manager') {
+      const url = request.nextUrl.clone(); url.pathname = getRoleHome(role); url.search = ''
+      return redirectWithSession(url)
+    }
+  }
+
   // --- Internal routes: every role receives only its explicit work area ---
   if (pathname.startsWith('/admin')) {
     const { data: profile } = await supabase

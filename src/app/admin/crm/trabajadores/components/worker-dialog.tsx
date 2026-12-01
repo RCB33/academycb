@@ -19,7 +19,7 @@ import { Loader2, Plus, Upload, Camera, User } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { WORKER_ACCESS_ROLES, type WorkerAccessRole } from "@/lib/roles"
+import { WORKER_ACCESS_ROLES, WORKER_SECTIONS, type WorkerSection, type WorkerAccessRole } from "@/lib/roles"
 
 interface WorkerDialogProps {
     mode: 'create' | 'edit'
@@ -37,7 +37,8 @@ export function WorkerDialog({ mode, worker, trigger, open, onOpenChange }: Work
     const [selectedFile, setSelectedFile] = useState<File | null>(null)
     const [isUploading, setIsUploading] = useState(false)
     const [accessEnabled, setAccessEnabled] = useState(Boolean(worker?.access_enabled))
-    const [accessRole, setAccessRole] = useState<WorkerAccessRole>(worker?.access_role || 'coach')
+    const [accessRole, setAccessRole] = useState<WorkerAccessRole>(worker?.access_role || 'section_manager')
+    const [sections,setSections] = useState<WorkerSection[]>(worker?.access_sections || [])
     const fileInputRef = useRef<HTMLInputElement>(null)
 
     const isControlled = open !== undefined && onOpenChange !== undefined
@@ -51,7 +52,8 @@ export function WorkerDialog({ mode, worker, trigger, open, onOpenChange }: Work
             setAvatarUrl(worker?.avatar_url || null)
             setSelectedFile(null)
             setAccessEnabled(Boolean(worker?.access_enabled))
-            setAccessRole(worker?.access_role || 'coach')
+            setAccessRole(worker?.access_role || 'section_manager')
+            setSections(worker?.access_sections || [])
         }
     }, [isOpen, worker])
 
@@ -99,6 +101,7 @@ export function WorkerDialog({ mode, worker, trigger, open, onOpenChange }: Work
             avatar_url: avatarUrl || undefined, // Pass URL if it exists
             access_enabled: accessEnabled,
             access_role: accessRole,
+            access_sections: sections,
         }
 
         try {
@@ -136,7 +139,7 @@ export function WorkerDialog({ mode, worker, trigger, open, onOpenChange }: Work
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-            <DialogContent className="p-0 border-0 overflow-hidden bg-slate-50 max-w-md sm:rounded-2xl shadow-2xl">
+            <DialogContent className="p-0 border-0 overflow-y-auto max-h-[90dvh] bg-slate-50 max-w-md sm:rounded-2xl shadow-2xl">
                 <div className="bg-yellow-500 p-6 flex flex-col items-center">
                     <DialogTitle className="text-2xl font-black text-black tracking-tight uppercase mb-2">
                         {mode === 'create' ? 'Nuevo Fichaje' : 'Editar Ficha'}
@@ -234,6 +237,8 @@ export function WorkerDialog({ mode, worker, trigger, open, onOpenChange }: Work
                                 <p className="text-xs text-slate-500">
                                     {WORKER_ACCESS_ROLES.find((role) => role.value === accessRole)?.description}
                                 </p>
+                                <label className="flex items-start gap-2 rounded-lg border p-3 text-sm"><input type="checkbox" checked={accessRole === 'admin'} onChange={e => setAccessRole(e.target.checked ? 'admin' : 'section_manager')} /> <span><strong>Permiso total</strong><br/>Incluye finanzas, ajustes y permisos de trabajadores.</span></label>
+                                {(accessRole === 'section_manager' || accessRole === 'admin') && <fieldset className="space-y-3" disabled={accessRole === 'admin'}><legend className="mb-2 text-sm font-bold">Acceso por secciones</legend>{WORKER_SECTIONS.map(section => <label key={section.value} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={accessRole === 'admin' || sections.includes(section.value)} onChange={e => setSections(prev => e.target.checked ? [...prev,section.value] : prev.filter(s => s !== section.value))}/><span><strong>{section.label}</strong><br/>{section.description}</span></label>)}<p className="text-xs text-slate-500">Las secciones no incluyen pagos, facturas, precios ni ajustes. Para convocar jugadores de Academy se necesitan Academy y Torneos.</p></fieldset>}
                                 <p className="text-xs font-medium text-amber-700">El email de la ficha será su usuario de acceso.</p>
                             </div>
                         )}

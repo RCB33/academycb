@@ -27,7 +27,7 @@ export async function eligiblePortalCodeEmail(email: string): Promise<string | n
         db.from('guardians').select('user_id,child_guardians!inner(child_id)').ilike('email', pattern).not('user_id', 'is', null),
         // Legacy administrators need not have a worker record. Only trusted profile
         // roles are candidates; user_metadata is never used for authorization.
-        db.from('profiles').select('id').in('role', ['admin', 'coach', 'staff', 'finance', 'marketing']),
+        db.from('profiles').select('id').in('role', ['admin', 'coach', 'staff', 'finance', 'marketing', 'section_manager']),
     ])
     if (guardians.error || staff.error) throw new Error('Portal account lookup failed')
     const ids = [...new Set([...(guardians.data || []).map(g => g.user_id), ...(staff.data || []).map(p => p.id)])]

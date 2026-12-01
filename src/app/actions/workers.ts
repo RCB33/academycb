@@ -25,7 +25,8 @@ const WorkerSchema = z.object({
     color: z.string().default('blue'),
     avatar_url: z.string().url().optional().nullable(),
     access_enabled: z.boolean().default(false),
-    access_role: z.enum(['admin', 'staff', 'finance', 'marketing', 'coach']).default('coach'),
+    access_sections: z.array(z.enum(['academy','campus','tournaments'])).default([]),
+    access_role: z.enum(['admin', 'staff', 'finance', 'marketing', 'coach', 'section_manager']).default('coach'),
 })
 
 export async function getWorkers() {
@@ -49,7 +50,7 @@ export async function getWorkers() {
             .in('id', userIds)
 
         for (const profile of profiles || []) {
-            if (['admin', 'staff', 'finance', 'marketing', 'coach'].includes(profile.role)) {
+            if (['admin', 'staff', 'finance', 'marketing', 'coach', 'section_manager'].includes(profile.role)) {
                 rolesByUser.set(profile.id, profile.role as WorkerAccessRole)
             }
         }
@@ -279,6 +280,7 @@ export async function createWorker(formData: z.infer<typeof WorkerSchema>) {
                 actorEmail: user.email,
                 action: 'invited',
                 newRole: access_role,
+                details: {sections: workerData.access_sections},
             })
         } catch (accessError) {
             await supabase.from('workers').delete().eq('id', newWorker.id)
@@ -304,7 +306,7 @@ export async function updateWorker(id: string, formData: z.infer<typeof WorkerSc
 
     const { data: currentWorker, error: currentError } = await supabase
         .from('workers')
-        .select('user_id, access_enabled, full_name, email, phone, position, color, avatar_url')
+        .select('user_id, access_enabled, full_name, email, phone, position, color, avatar_url, access_sections')
         .eq('id', id)
         .single()
 
@@ -324,6 +326,7 @@ export async function updateWorker(id: string, formData: z.infer<typeof WorkerSc
         position: currentWorker.position,
         color: currentWorker.color,
         avatar_url: currentWorker.avatar_url,
+        access_sections: currentWorker.access_sections,
     }
     const { error } = await supabase
         .from('workers')
@@ -384,6 +387,8 @@ export async function updateWorker(id: string, formData: z.infer<typeof WorkerSc
             previousRole,
             newRole: access_role,
             details: {
+                sections: workerData.access_sections,
+                previous_sections: currentWorker.access_sections,
                 email_changed: currentWorker.email !== workerData.email,
                 name_changed: currentWorker.full_name !== workerData.full_name,
             },

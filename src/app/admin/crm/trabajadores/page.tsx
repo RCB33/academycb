@@ -25,12 +25,12 @@ export default async function WorkersPage() {
         <div className="space-y-6">
             <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">Equipo Técnico</h1>
+                    <h1 className="text-3xl font-bold tracking-tight">Trabajadores</h1>
                     <p className="text-muted-foreground">
-                        Gestiona los entrenadores, fisios y directivos de la academia.
+                        Gestiona el equipo y sus permisos de acceso a Academy, Campus y Torneos.
                     </p>
                 </div>
-                <WorkerDialog mode="create" />
+                <WorkerDialog mode="create" trigger={<Button><Plus className="mr-2 h-4 w-4" />Nuevo trabajador</Button>} />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">

@@ -8,7 +8,7 @@ import { WorkerActions } from "./worker-actions"
 import { WorkerDialog } from "./worker-dialog"
 import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
-import { getRoleLabel } from "@/lib/roles"
+import { getRoleLabel, WORKER_SECTIONS } from "@/lib/roles"
 import { AccessActivationStatus } from "@/components/admin/access-activation-status"
 
 export function WorkerCard({ worker }: { worker: any }) {
@@ -68,6 +68,7 @@ export function WorkerCard({ worker }: { worker: any }) {
                                 </Badge>
                                 {worker.user_id && <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{getRoleLabel(worker.access_role)}</span>}
                             </div>
+                            {worker.access_role === 'section_manager' && <p className="text-xs text-slate-600">{WORKER_SECTIONS.filter(s => worker.access_sections?.includes(s.value)).map(s => s.label).join(' · ') || 'Sin secciones asignadas'} · Sin finanzas</p>}
                             {worker.user_id && <AccessActivationStatus status={worker.access_activation} />}
                             {worker.email && (
                                 <div className="flex items-center gap-3 text-slate-600 text-sm">

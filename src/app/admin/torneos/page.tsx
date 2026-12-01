@@ -137,6 +137,7 @@ export default function TorneosPage() {
     return (
         <div className="space-y-6">
             <ActivityNavigation />
+            <Link href="/equipo/torneos" className="block rounded-xl border bg-white p-4 font-bold text-navy">Gestión deportiva del equipo · Validaciones y convocatorias →</Link>
             <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
                 <div>
                     <h1 className="text-3xl font-black tracking-tight text-slate-900 flex items-center gap-3">
