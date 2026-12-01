@@ -9,7 +9,7 @@ function load(file){const m={exports:{}};new Function('module','exports','requir
  if(name==='@/components/admin/view-only')return{useViewOnly:()=>viewOnly}
  if(name==='@/lib/i18n/client')return{useT:()=>x=>x}
  if(name==='@/components/ui/button')return{Button:props=>React.createElement('button',props)}
- if(name.startsWith('@/'))return load(path.resolve('src',name.slice(2)+'.ts'))
+ if(name.startsWith('@/') || name.startsWith('./')) {const base=name.startsWith('@/')?path.resolve('src',name.slice(2)):path.resolve(path.dirname(file),name);return load(fs.existsSync(base+'.ts')?base+'.ts':base+'.tsx')}
  return require(name)
 });return m.exports}
 ;(async()=>{
@@ -19,8 +19,19 @@ function load(file){const m={exports:{}};new Function('module','exports','requir
  assert.equal(sizeAvailable({stock_by_size:{S:0,M:2}},'S'),0);assert.equal(sizeAvailable({stock_by_size:{S:0,M:2}},'M'),2)
  const data={name:'Camiseta',description:'Prenda',price:20,stock_by_size:{S:15,M:30},image_url:'https://example.invalid/test.jpg',is_active:true}
  assert.equal(productSchema.safeParse({...data,price:20.001}).success,false)
+ const {validSizeGuideUrl,sizeGuideFileError}=load('src/lib/size-guide.ts')
+ const guide='https://academy.supabase.co/storage/v1/object/public/size-guides/guides/00000000-0000-4000-8000-000000000001.pdf'
+ process.env.NEXT_PUBLIC_SUPABASE_URL='https://academy.supabase.co'
+ assert.equal(validSizeGuideUrl(guide),true)
+ for(const invalid of ['javascript:alert(1)',guide+'?download=1',guide.replace('.pdf','.html'),guide.replace('https:','http:'),guide.replace('academy.supabase.co','user:pass@academy.supabase.co')])assert.equal(validSizeGuideUrl(invalid),false)
+ for(const file of [{type:'image/svg+xml',size:10},{type:'application/pdf',size:0},{type:'image/png',size:5242881}])assert.ok(sizeGuideFileError(file))
+ assert.equal(sizeGuideFileError({type:'application/pdf',size:5242880}),null)
+ assert.equal(productSchema.safeParse({...data,size_guide_url:null}).success,true)
+ assert.equal(productSchema.safeParse({...data,size_guide_url:guide}).success,true)
  const admin=load('src/app/actions/admin-shop.ts')
  assert.equal((await admin.upsertProduct(data)).success,true)
+ assert.equal((await admin.upsertProduct({...data,size_guide_url:guide})).success,true)
+ const queriesBefore=queries;assert.equal((await admin.upsertProduct({...data,size_guide_url:guide.replace('academy.supabase.co','evil.invalid')})).success,false);assert.equal(queries,queriesBefore)
  result={data:null,error:null};assert.match((await admin.upsertProduct({...data,id:'00000000-0000-4000-8000-000000000001',updated_at:'2026-11-30T00:00:00Z'})).error,/stock han cambiado/)
  allowed=false;const before=queries;await assert.rejects(()=>admin.upsertProduct(data),/Denied/);assert.equal(queries,before);allowed=true
  const shop=load('src/app/actions/shop.ts'),input={customer_name:'Fixture',customer_email:'test@example.invalid',customer_phone:'600000000',request_key:'00000000-0000-4000-8000-000000000002',items:[{product_id:'00000000-0000-4000-8000-000000000001',size:'S',quantity:2}]}
@@ -29,7 +40,8 @@ function load(file){const m={exports:{}};new Function('module','exports','requir
  result={data:null,error:{message:'secret database detail'}};assert.doesNotMatch((await shop.submitOrderJson(input)).error,/secret/)
  assert.equal((await shop.submitOrderJson({...input,items:[{...input.items[0],quantity:0}]})).success,false)
  const {ProductCard}=load('src/components/portal/product-card.tsx'),product={...data,id:input.items[0].product_id,stock:2,sizes:['S','M'],stock_by_size:{S:0,M:2}}
- let html=renderToStaticMarkup(React.createElement(ProductCard,{product}));assert.match(html,/<option value="S" disabled="">S · Agotada/);assert.match(html,/Elige una talla/);assert.match(html,/<button disabled=""/)
+ const withGuide=renderToStaticMarkup(React.createElement(ProductCard,{product:{...product,size_guide_url:guide}}));assert.match(withGuide,/Ver guía de tallas/);assert.doesNotMatch(withGuide,/<iframe/);
+ let html=renderToStaticMarkup(React.createElement(ProductCard,{product}));assert.doesNotMatch(html,/Ver guía de tallas/);assert.match(html,/<option value="S" disabled="">S · Agotada/);assert.match(html,/Elige una talla/);assert.match(html,/<button disabled=""/)
  html=renderToStaticMarkup(React.createElement(ProductCard,{product:{...product,sizes:['Única'],stock_by_size:{Única:2}}}));assert.doesNotMatch(html,/<button disabled=""/)
  viewOnly=true;html=renderToStaticMarkup(React.createElement(ProductCard,{product:{...product,sizes:['M']}}));assert.match(html,/<button disabled=""/)
  console.log('PASS: product/size validation, stale admin writes, role gate, order key and size propagation, safe errors, rendered stock options and admin view-only. Mock actions, server-rendered components; no providers or browser.')

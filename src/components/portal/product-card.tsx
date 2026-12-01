@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { SizeGuide } from './size-guide'
 import { ShoppingCart } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCart } from '@/context/cart-context'
@@ -22,6 +23,7 @@ export function ProductCard({ product }: { product: StoreProduct }) {
       <label className="space-y-2 text-sm font-semibold text-navy"><span>{t('Talla')}</span><select aria-label={`${t('Talla')} · ${product.name}`} value={size} onChange={e => setSize(e.target.value)} className="min-h-11 w-full rounded-lg border bg-white px-3">
         <option value="">{t('Elige una talla')}</option>{product.sizes.map(s => <option key={s} value={s} disabled={sizeAvailable(product, s) === 0}>{s}{sizeAvailable(product, s) === 0 ? ` · ${t('Agotada')}` : ''}</option>)}
       </select></label>
+      <SizeGuide url={product.size_guide_url} productName={product.name} />
       <p className="min-h-5 text-sm text-slate-600" role="status">{product.stock === 0 ? t('Producto agotado') : size ? available === 0 ? t('Esta talla está agotada') : `${available} ${t('unidades disponibles')}${inCart ? ` · ${inCart} ${t('en tu carrito')}` : ''}` : t('Selecciona la talla para ver las unidades disponibles.')}</p>
       <Button disabled={viewOnly || !size || available <= inCart || inCart >= 20} onClick={() => addToCart({ product_id: product.id, name: product.name, price: Number(product.price), size, quantity: 1, availableStock: available, image_url: product.image_url || '/logo-academy.png' })} className="min-h-11 w-full bg-gold font-bold text-navy"><ShoppingCart className="mr-2 h-4 w-4" />{t('Añadir al carrito')}</Button>
     </div>

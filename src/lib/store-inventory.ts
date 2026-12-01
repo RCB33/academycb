@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { validSizeGuideUrl } from './size-guide'
 
 export const stockBySizeSchema = z.record(z.string().min(1).max(20).refine(s => s === s.trim(), 'La talla no puede empezar ni terminar con espacios.'), z.number().int().min(0).max(100000)).superRefine((stock, ctx) => {
   const sizes = Object.keys(stock)
@@ -10,11 +11,13 @@ export const productSchema = z.object({
   price: z.number().min(0).max(100000).refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.000001, 'Usa como máximo dos decimales.'),
   stock_by_size: stockBySizeSchema,
   image_url: z.string().url().refine(value => value.startsWith('https://')),
+  size_guide_url: z.string().refine(validSizeGuideUrl, 'Sube una guía de tallas válida.').nullable().optional(),
   is_active: z.boolean(),
 }).refine(p => !p.id || !!p.updated_at, 'Recarga el catálogo antes de editar el producto.')
 export type StoreProduct = {
   id: string; name: string; description: string; price: number; stock: number;
   sizes: string[]; stock_by_size: Record<string, number>; image_url: string | null;
+  size_guide_url?: string | null;
   is_active?: boolean; updated_at?: string;
 }
 export function sizeAvailable(product: Pick<StoreProduct, 'stock_by_size'>, size: string) {

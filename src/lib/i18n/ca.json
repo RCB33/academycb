@@ -1804,5 +1804,14 @@
   "Pagar la última mensualidad": "Pagar l’última mensualitat",
   "Realiza el primer pago de la cuota de este mes y guarda tu tarjeta en Stripe para las siguientes mensualidades, aunque antes pagaras en efectivo. Verás el importe de hoy y las fechas e importes de los próximos cobros antes de confirmar.": "Fes el primer pagament de la quota d’aquest mes i desa la targeta a Stripe per a les mensualitats següents, encara que abans paguessis en efectiu. Veuràs l’import d’avui i les dates i els imports dels pròxims cobraments abans de confirmar.",
   "Solo cuotas mensuales: no se incluyen matrícula, Plan Plus ni atrasos de meses anteriores. Si este mes ya está pagado, guardarás la tarjeta sin volver a pagarlo. Los cobros automáticos terminan al finalizar las cuotas de la temporada.": "Només quotes mensuals: no s’inclouen matrícula, Pla Plus ni endarreriments de mesos anteriors. Si aquest mes ja està pagat, desaràs la targeta sense tornar-lo a pagar. Els cobraments automàtics acaben en finalitzar les quotes de la temporada.",
-  "No hay mensualidades pendientes disponibles para activar. Si tu inscripción está pendiente, primero debe aceptarse la plaza. Si ya tienes plaza, consulta tus cuotas o contacta con Academy.": "No hi ha mensualitats pendents disponibles per activar. Si la inscripció està pendent, primer cal acceptar la plaça. Si ja tens plaça, consulta les quotes o contacta amb Academy."
+  "No hay mensualidades pendientes disponibles para activar. Si tu inscripción está pendiente, primero debe aceptarse la plaza. Si ya tienes plaza, consulta tus cuotas o contacta con Academy.": "No hi ha mensualitats pendents disponibles per activar. Si la inscripció està pendent, primer cal acceptar la plaça. Si ja tens plaça, consulta les quotes o contacta amb Academy.",
+  "Ver guía de tallas": "Veure guia de talles",
+  "Guía de tallas": "Guia de talles",
+  "Consulta las medidas antes de elegir tu talla.": "Consulta les mides abans de triar la teva talla.",
+  "Ajustar imagen": "Ajustar imatge",
+  "Ampliar imagen": "Ampliar imatge",
+  "Abrir o descargar PDF": "Obrir o descarregar PDF",
+  "Abrir imagen original": "Obrir imatge original",
+  "Si no aparece el documento, pulsa «Abrir o descargar PDF».": "Si no apareix el document, prem «Obrir o descarregar PDF».",
+  "No se pudo cargar la imagen. Puedes abrir el archivo original.": "No s’ha pogut carregar la imatge. Pots obrir el fitxer original."
 }

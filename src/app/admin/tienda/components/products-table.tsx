@@ -9,22 +9,27 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
 import { upsertProduct, hideProduct } from '@/app/actions/admin-shop'
+import { SizeGuide } from '@/components/portal/size-guide'
+import { sizeGuideFileError, SIZE_GUIDE_TYPES } from '@/lib/size-guide'
 import { createClient } from '@/lib/supabase/client'
 import { productSchema, type StoreProduct } from '@/lib/store-inventory'
 
 type SizeRow = { size: string; stock: string }
-const emptyForm = { id: undefined as string | undefined, updated_at: undefined as string | undefined, name: '', description: '', price: '', image_url: '', is_active: true }
+const emptyForm = { id: undefined as string | undefined, updated_at: undefined as string | undefined, name: '', description: '', price: '', image_url: '', size_guide_url: null as string | null, is_active: true }
 export function ProductsTable({ products }: { products: StoreProduct[] }) {
   const router = useRouter()
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [search, setSearch] = useState('')
   const [form, setForm] = useState(emptyForm)
   const [sizes, setSizes] = useState<SizeRow[]>([{ size: 'S', stock: '0' }, { size: 'M', stock: '0' }, { size: 'L', stock: '0' }, { size: 'XL', stock: '0' }])
   const [file, setFile] = useState<File | null>(null), [preview, setPreview] = useState(''), [mode, setMode] = useState<'file' | 'url'>('file')
+  const [guideFile, setGuideFile] = useState<File | null>(null)
+  const guideInput = useRef<HTMLInputElement>(null)
   const inFlight = useRef(false)
+  const reusableGuides = products.filter((p, index, list) => p.size_guide_url && list.findIndex(other => other.size_guide_url === p.size_guide_url) === index)
   function edit(product?: StoreProduct) {
-    setForm(product ? { id: product.id, updated_at: product.updated_at, name: product.name, description: product.description || '', price: String(product.price), image_url: product.image_url || '', is_active: !!product.is_active } : emptyForm)
+    setForm(product ? { id: product.id, updated_at: product.updated_at, name: product.name, description: product.description || '', price: String(product.price), image_url: product.image_url || '', size_guide_url: product.size_guide_url || null, is_active: !!product.is_active } : emptyForm)
     setSizes(product ? Object.entries(product.stock_by_size || {}).map(([size, stock]) => ({ size, stock: String(stock) })) : ['S','M','L','XL'].map(size => ({ size, stock: '0' })))
-    setFile(null); setPreview(''); setMode('file'); setError(''); setOpen(true)
+    setGuideFile(null); setFile(null); setPreview(''); setMode('file'); setError(''); setOpen(true)
   }
   function chooseFile(next?: File) {
     if (!next) return
@@ -42,7 +47,7 @@ export function ProductsTable({ products }: { products: StoreProduct[] }) {
     const validation = productSchema.safeParse({ ...payload, image_url: mode === 'file' && file ? 'https://upload.invalid/photo.jpg' : form.image_url })
     if (!validation.success) { setError(validation.error.issues[0]?.message || 'Revisa los datos del producto.'); return }
     inFlight.current = true; setBusy(true); setError('')
-    let uploaded: string | null = null
+    let uploaded: string | null = null, uploadedGuide: string | null = null
     const supabase = createClient()
     try {
       if (mode === 'file' && file) {
@@ -52,8 +57,20 @@ export function ProductsTable({ products }: { products: StoreProduct[] }) {
         if (uploadError) throw new Error('No se pudo subir la foto. Vuelve a intentarlo.')
         payload.image_url = supabase.storage.from('product-images').getPublicUrl(uploaded).data.publicUrl
       }
+      if (guideFile) {
+        const guideError = sizeGuideFileError(guideFile)
+        if (guideError) throw new Error(guideError)
+        uploadedGuide = `guides/${crypto.randomUUID()}.${SIZE_GUIDE_TYPES[guideFile.type]}`
+        const { error: uploadError } = await supabase.storage.from('size-guides').upload(uploadedGuide, guideFile, { upsert: false, contentType: guideFile.type })
+        if (uploadError) throw new Error('No se pudo subir la guía de tallas. Vuelve a intentarlo.')
+        payload.size_guide_url = supabase.storage.from('size-guides').getPublicUrl(uploadedGuide).data.publicUrl
+      }
       const result = await upsertProduct(payload)
-      if (!result.success) { if (uploaded) await supabase.storage.from('product-images').remove([uploaded]); router.refresh(); throw new Error(result.error) }
+      if (!result.success) {
+        if (uploaded) await supabase.storage.from('product-images').remove([uploaded])
+        if (uploadedGuide) await supabase.storage.from('size-guides').remove([uploadedGuide])
+        router.refresh(); throw new Error(result.error)
+      }
       toast.success('Producto guardado'); setOpen(false); router.refresh()
     } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo guardar. Revisa el catálogo antes de reintentar.') }
     finally { inFlight.current = false; setBusy(false) }
@@ -73,12 +90,13 @@ export function ProductsTable({ products }: { products: StoreProduct[] }) {
       <div className="space-y-3 p-4"><div className="flex justify-between gap-3"><h3 className="font-bold">{product.name}</h3><strong>{Number(product.price).toFixed(2)} €</strong></div><p className="text-sm text-slate-600">{product.description}</p>
         {!product.is_active && <p className="font-semibold text-amber-800">Oculto en la tienda</p>}
         <div className="flex flex-wrap gap-2">{Object.entries(product.stock_by_size || {}).map(([size, stock]) => <span key={size} className={`rounded-lg px-2 py-1 text-sm ${stock > 0 ? 'bg-slate-100' : 'bg-red-50 text-red-700'}`}>{size}: {stock > 0 ? `${stock} ud.` : 'agotada'}</span>)}</div>
+        <SizeGuide url={product.size_guide_url} productName={product.name} />
         <p className="text-sm">Total disponible: <strong>{product.stock}</strong></p>
         <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => edit(product)}><Pencil className="mr-2 h-4 w-4" />Editar</Button>{product.is_active && <Button variant="outline" onClick={() => hide(product)}><EyeOff className="mr-2 h-4 w-4" />Ocultar</Button>}</div>
       </div>
     </article>)}</div>
     {!products.length && <p className="rounded-xl border border-dashed p-8 text-center text-slate-500">Añade el primer producto para abrir el catálogo.</p>}
-    <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value) }}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle>{form.id ? 'Editar producto' : 'Nuevo producto'}</DialogTitle><DialogDescription>Foto, precio y unidades disponibles por talla.</DialogDescription></DialogHeader>
+    <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value) }}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle>{form.id ? 'Editar producto' : 'Nuevo producto'}</DialogTitle><DialogDescription>Foto, guía de tallas, precio y unidades disponibles por talla.</DialogDescription></DialogHeader>
       <form onSubmit={save} className="space-y-5"><fieldset disabled={busy} className="space-y-4 disabled:opacity-60">
         <label className="block space-y-2"><span className="font-semibold">Título del producto</span><Input required maxLength={120} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
         <label className="block space-y-2"><span className="font-semibold">Descripción</span><Textarea maxLength={1000} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
@@ -92,6 +110,21 @@ export function ProductsTable({ products }: { products: StoreProduct[] }) {
           {(preview || form.image_url) && <img src={mode === 'file' && preview ? preview : form.image_url} alt="Vista previa del producto" className="h-32 w-32 rounded-xl object-cover" />}
           <p className="text-xs text-slate-500">JPG, PNG o WebP, máximo 10 MB. Al editar puedes conservar la foto actual.</p>
         </div>
+        <section className="space-y-3 rounded-xl border border-gold/30 bg-gold/5 p-4" aria-label="Guía de tallas del producto">
+          <h3 className="font-semibold text-navy">Guía de tallas <span className="font-normal text-slate-500">(opcional)</span></h3>
+          <p className="text-sm text-slate-600">Las familias podrán consultarla junto al selector de talla. Usa un cuadro con las medidas legibles.</p>
+          <input ref={guideInput} aria-label="Añadir guía de tallas" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="block w-full text-sm" onChange={e => {
+            const next = e.target.files?.[0]
+            if (!next) return
+            const error = sizeGuideFileError(next)
+            if (error) { setGuideFile(null); setError(error); e.target.value = ''; return }
+            setGuideFile(next); setError('')
+          }} />
+          <p className="text-xs text-slate-500">JPG, PNG, WebP o PDF · máximo 5 MB.</p>
+          {reusableGuides.length > 0 && <label className="block space-y-2 text-sm"><span>O reutilizar la guía de otra prenda</span><select aria-label="Reutilizar guía de tallas" className="min-h-11 w-full rounded-lg border bg-white px-3" value={!guideFile ? form.size_guide_url || '' : ''} onChange={e => { setForm({ ...form, size_guide_url: e.target.value || null }); setGuideFile(null); if (guideInput.current) guideInput.current.value = '' }}><option value="">Sin guía seleccionada</option>{reusableGuides.map(product => <option key={product.id} value={product.size_guide_url!}>{product.name}</option>)}</select></label>}
+          {guideFile ? <p className="break-all text-sm font-medium">Lista para guardar: {guideFile.name}</p> : <SizeGuide url={form.size_guide_url} productName={form.name || 'Producto'} />}
+          {(guideFile || form.size_guide_url) && <Button type="button" variant="outline" onClick={() => { setGuideFile(null); setForm({ ...form, size_guide_url: null }); if (guideInput.current) guideInput.current.value = '' }}>Quitar guía de este producto</Button>}
+        </section>
         <label className="flex items-center gap-3"><input type="checkbox" checked={form.is_active} onChange={e => setForm({ ...form, is_active: e.target.checked })} className="h-5 w-5" />Visible en la tienda</label>
       </fieldset>{error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}<div className="flex justify-end gap-3"><Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>Cancelar</Button><Button type="submit" disabled={busy} className="bg-gold text-navy">{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Guardar producto</Button></div></form>
     </DialogContent></Dialog>

@@ -749,3 +749,10 @@ Las menciones a “pendiente” en las secciones siguientes reflejan su fecha, n
 - Fotos privadas: se elimina la consulta a `profiles.avatar_url`, columna inexistente; se conservan las comprobaciones RLS de imágenes de jugadores/trabajadores antes de descargar.
 - Pruebas locales: calendario vacío/éxito/fallo de red/fallo de segunda página sin resultados parciales; cookies caducadas y renovadas en cada redirección; configuración pública anónima; acceso familiar y fotos privadas. Build/TypeScript correctos. Asesor de seguridad no señala la nueva función; mantiene avisos previos sobre funciones públicas y protección de contraseñas filtradas.
 - 218 pagos, digest antes/después `33723ab3d72ffc801564b75643c2f84a`. No cambios en solicitudes, jugadores, pagos, Stripe ni envíos de correos. Un código caducado o una contraseña incorrecta seguirán rechazándose; se conserva la recuperación existente.
+
+## Guías de tallas del catálogo — 1 diciembre 2026
+
+- Administración > Tienda > Editar producto: guía opcional JPG/PNG/WebP/PDF (5 MB), reutilización de una guía ya asociada a otra prenda y retirada del vínculo sin borrar el archivo compartido. Productos anteriores conservan precios, stock y pedidos.
+- Tienda pública y portal familiar comparten el botón junto a la talla. Imagen en diálogo con ampliación; PDF bajo demanda con enlace alternativo para móviles. Traducciones ES/CA/EN. No se carga el documento hasta abrirlo.
+- Bucket público exclusivo para cuadros del catálogo; subida y metadatos solo para administradores, nombres inmutables aleatorios, MIME/tamaño limitados. El servidor rechaza enlaces ajenos al almacenamiento Academy. Se conserva el control de concurrencia del stock del editor.
+- Test de catálogo (validación, origen, acceso y render) y build correctos. Fixture SQL revertida: administración puede añadir/retirar guía, familia no puede editar/subir, retirar vínculo conserva archivo y existencias; digest de los 224 pagos `a6bd9b4ec5fdc2c3bd5f77bb0068f879` intacto. Ninguna guía real facilitada todavía; no se asigna un cuadro inventado a las prendas.

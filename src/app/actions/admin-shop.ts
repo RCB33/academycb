@@ -13,6 +13,7 @@ export async function upsertProduct(input: unknown) {
   const parsed = productSchema.safeParse(input)
   if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message || 'Datos del producto inválidos.' }
   const { id, updated_at, ...data } = parsed.data
+  if (data.size_guide_url && new URL(data.size_guide_url).origin !== new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).origin) return { success: false, error: 'Selecciona una guía subida al catálogo de Academy.' }
   // Conditional update prevents an old admin form from overwriting a new order's stock.
   const query = id ? supabase.from('store_products').update(data).eq('id', id).eq('updated_at', updated_at!) : supabase.from('store_products').insert(data)
   const { data: saved, error } = await query.select('id').maybeSingle()
