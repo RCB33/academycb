@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, MessageSquare } from "lucide-react";
 import { getAdminWorkspace } from "@/lib/admin-workspace";
 import { RequestInbox } from "@/components/management/dashboard";
+import { ExportPlayersButton } from "@/components/admin/export-players-button";
 export default async function Requests({
   searchParams,
 }: {
@@ -35,6 +36,7 @@ export default async function Requests({
           <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
         </Link>
       </header>
+      <div className="space-y-2"><ExportPlayersButton consolidated /><p className="text-sm text-slate-500">Jugadores, tutores y solicitudes registradas en esta web, con estado y vínculo a la ficha. Los formularios externos anteriores no están incluidos.</p></div>
       {!!families?.length && <section className="rounded-2xl border bg-white p-5"><h2 className="font-bold text-navy">Pagos familiares · hermanos</h2><div className="mt-3 flex flex-wrap gap-3">{families.map(f=><Link key={f.id} className="rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-navy" href={`/admin/solicitudes/familia/${f.id}`}>{f.family_billing_members.flatMap(m=>Array.isArray(m.request)?m.request:[m.request]).filter(Boolean).map(r=>r.child_name).join(" + ")} →</Link>)}</div></section>}
       <Link href="/admin/torneos/solicitudes" className="inline-flex rounded-xl border bg-white px-5 py-3 font-bold text-navy">Solicitudes de torneos 2027 →</Link>
       <RequestInbox

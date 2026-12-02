@@ -20,6 +20,7 @@ export default async function Players() {
         </div>
         <div className="flex flex-wrap gap-3">
         <ExportPlayersButton />
+        <ExportPlayersButton consolidated />
         <Link
           href="/admin/crm/alumnos/archivo"
           className="inline-flex min-h-12 items-center justify-center rounded-xl border bg-white px-4 py-3 text-sm font-semibold"
@@ -29,6 +30,7 @@ export default async function Players() {
         </div>
       </header>
       <p className="text-sm text-slate-500">El Excel incluye todos los jugadores sin archivar y sus tutores, sin solicitudes pendientes. Es una copia: los cambios en Excel no modifican el portal.</p>
+      <p className="text-sm text-slate-500">Para cruzar las altas con los formularios recibidos, descarga el consolidado web: añade las solicitudes de todas las secciones y sus estados. No incluye formularios externos anteriores.</p>
       <PlayersOverview players={data.players} />
     </div>
   );

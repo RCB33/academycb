@@ -7,9 +7,16 @@ export type ExportPlayer = {
   guardians: { name: string; phone: string; email: string; relationship: string; primary: boolean }[]
 }
 
+export type ExportRequest = {
+  id: string; source: string; recordedOrigin: string; name: string; birthDate: string | null
+  section: string; activity: string; created: string; status: string
+  childId: string | null; linkType: string; guardian: string; phone: string; email: string
+  category: string; club: string
+}
+
 // Strings stay XLSX strings (including +phone numbers and =formula-like names).
 // This also preserves leading zeros without relying on Excel's CSV inference.
-export async function playerWorkbook(players: ExportPlayer[], now = new Date()) {
+export async function playerWorkbook(players: ExportPlayer[], now = new Date(), requests?: ExportRequest[]) {
   const book = new ExcelJS.Workbook()
   book.creator = 'Academy Costa Brava'
   book.created = now
@@ -43,10 +50,49 @@ export async function playerWorkbook(players: ExportPlayer[], now = new Date()) 
   sheet.getColumn(3).numFmt = '0'
   sheet.getColumn(16).numFmt = '@'
   tutors.getColumn(5).numFmt = '@'
-  for (const ws of [sheet, tutors]) {
+  if (requests) {
+    book.subject = 'Consolidado de registros disponibles en la web; sin formularios externos'
+    sheet.getColumn(19).header = 'Solicitudes vinculadas'; sheet.getColumn(19).width = 25
+    sheet.getColumn(20).header = 'Registros vinculados'; sheet.getColumn(20).width = 40
+    sheet.eachRow((row, i) => {
+      if (i === 1) return
+      const linked = requests.filter(r => r.childId === row.getCell(18).value)
+      row.getCell(19).value = linked.length
+      row.getCell(20).value = [...new Set(linked.map(r => r.source))].join(' · ') || 'Sin solicitud vinculada'
+    })
+    const inbox = book.addWorksheet('Solicitudes web', { views: [{ state: 'frozen', ySplit: 1, xSplit: 1 }] })
+    inbox.columns = [
+      ['Jugador solicitado', 30], ['Fecha de nacimiento', 22], ['Sección', 18], ['Actividad solicitada', 38],
+      ['Fecha solicitud (Madrid)', 25], ['Estado', 28], ['Registro en la web', 38], ['Origen guardado', 25],
+      ['ID jugador vinculado', 39], ['Vínculo con ficha', 36], ['Nombre en ficha actual', 30],
+      ['Tutor solicitante', 30], ['Teléfono', 23], ['Email', 36], ['ID solicitud', 39], ['Categoría indicada', 23], ['Club indicado', 28],
+    ].map(([header, width]) => ({ header: String(header), width: Number(width) }))
+    const playersById = new Map(players.map(p => [p.id, p]))
+    for (const r of [...requests].sort((a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id))) {
+      const linked = r.childId ? playersById.get(r.childId) : undefined
+      inbox.addRow([r.name, r.birthDate ? new Date(r.birthDate + 'T00:00:00Z') : null, r.section, r.activity,
+        new Date(r.created).toLocaleString('sv-SE', { timeZone: 'Europe/Madrid' }), r.status, r.source, r.recordedOrigin,
+        r.childId || '', r.childId ? `${r.linkType}${linked ? '' : ' · ficha fuera del listado actual'}` : 'Sin vínculo guardado · revisar',
+        linked?.name || '', r.guardian, r.phone, r.email, r.id, r.category, r.club])
+    }
+    inbox.getColumn(2).numFmt = 'dd/mm/yyyy'; inbox.getColumn(13).numFmt = '@'
+    const guide = book.addWorksheet('Cómo consolidar')
+    guide.columns = [{ header: 'Concepto', width: 38 }, { header: 'Detalle', width: 100 }]
+    guide.addRows([
+      ['Fecha de descarga (Madrid)', now.toLocaleString('sv-SE', { timeZone: 'Europe/Madrid' })],
+      ['Jugadores sin archivar', players.length], ['Solicitudes registradas', requests.length],
+      ['Alcance', 'Datos guardados en la web. Los formularios externos anteriores no están incluidos.'],
+      ['Origen', 'Registro en la web identifica el formulario almacenado. Origen guardado conserva su etiqueta; no acredita si antes se recogió en otro formulario.'],
+      ['Cruce seguro', 'Usa ID jugador para relacionar solicitudes y fichas. Un niño puede tener varias solicitudes; no sumes las filas de ambas hojas como si fueran niños distintos.'],
+      ['Sin vínculo guardado', 'Revisa nombre, nacimiento y contacto con el listado original. No se han unido personas automáticamente por nombre o email.'],
+      ['Estado', 'Una solicitud pendiente o anulada no equivale a una plaza confirmada. Tener ficha tampoco confirma la inscripción a cada actividad.'],
+      ['Cambios en Excel', 'Esta descarga es una copia. Editarla no modifica el portal.'],
+    ])
+  }
+  for (const ws of book.worksheets) {
     ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, ws.rowCount), column: ws.columnCount } }
     ws.eachRow((row, i) => {
-      row.height = i === 1 ? 32 : 30
+      row.height = i === 1 ? 32 : ws.name === 'Cómo consolidar' ? 48 : 30
       row.eachCell({ includeEmpty: true }, cell => {
         cell.font = { name: 'Calibri', size: 11, bold: i === 1, color: { argb: i === 1 ? 'FFFFFFFF' : 'FF17233D' } }
         cell.alignment = { vertical: 'middle', wrapText: true }
