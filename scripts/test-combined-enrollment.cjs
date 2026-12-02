@@ -25,7 +25,7 @@ function load(file){if(cache[file])return cache[file];const m={exports:{}};new F
  campus={id:'33333333-3333-4333-8333-333333333333',name:'Campus Navidad',updated_at:'c',end_date:'2027-01-07',schedule:'9–13',location:'Campo',public_program:{weeks:[{id:'1',label:'A',price:89},{id:'2',label:'B',price:99},{id:'3',label:'C',price:89}],pack_price:197,birth_from:2013,birth_to:2022,sibling_discount:5}}
  catalog={version:'t',events:['231','champions','costa-brava'].map(id=>({id,name:id,date:'Diciembre',categories:['S10']})),prices:[65,120,165],kit_price:55}
  const a={plan_id:plan.id,group_id:group,start_date:'2026-11-20',plus:'yes',offer_version:'a',payment_choice:'cash',equipment_ack:'yes',equipment_owns:'no',equipment_size:'S',equipment_foot_size:'34'}
- const c={payment_choice:'transfer',campus_id:campus.id,offer_version:'c',team:'Sin equipo',role:'Jugador de campo',allergies:'Ninguna',health_card:'QA',medical_consent:'Sí',weeks:['1','2','3'],preferences:'',size:'12',sibling:true,sibling_name:'Hermano QA',image_consent:'No',reason:'Deporte',expectations:'Aprender',payment_consent:true,health_consent:true,terms_consent:true}
+ const c={payment_choice:'cash',campus_id:campus.id,offer_version:'c',team:'Sin equipo',role:'Jugador de campo',allergies:'Ninguna',health_card:'QA',medical_consent:'Sí',weeks:['1','2','3'],preferences:'',size:'12',sibling:true,sibling_name:'Hermano QA',image_consent:'No',reason:'Deporte',expectations:'Aprender',payment_consent:true,health_consent:true,terms_consent:true}
  const t={payment_choice:'transfer',offer_version:'t',club:'Sin equipo',coach:'',category:'S10',level:'sin_equipo',tournaments:['231','champions','costa-brava'],owns_kit:false,shirt_size:'12',shorts_size:'12',socks_size:'34',champions_clothing:false,image_consent:false,participation_consent:true}
  const child={child_name:'Jugador QA',birth_date:'2016-02-29',linked_child_id:'',academy:a,campus:c,tournament:t}
  let q=combinedQuote([child],offer,[campus],catalog)
@@ -43,8 +43,7 @@ function load(file){if(cache[file])return cache[file];const m={exports:{}};new F
  res=await submit(payload);assert.equal(res.success,true);assert.equal(saved.length,1);assert.equal(delivered.length,3)
  assert.equal(saved[0].args.players[0].event.quote,220);assert.equal(saved[0].args.players[0].enrollments[1].campus_details.quoted_amount,197)
  assert.equal(saved[0].args.players[0].enrollments[0].email,family.email)
- assert.equal(saved[0].args.players[0].enrollments[1].campus_details.payment_choice,'transfer')
- res=await submit({...payload,children:[{...child,campus:{...c,payment_choice:'cash'}}]});assert.equal(res.success,false)
+ assert.equal(saved[0].args.players[0].enrollments[1].campus_details.payment_choice,'cash')
  res=await submit({...payload,children:[{...child,campus:{...c,payment_choice:'monthly_card'}}]});assert.equal(res.success,false)
  res=await submit({...payload,children:[{...child,tournament:{...t,payment_choice:'cash'}}]});assert.equal(res.success,false)
  res=await submit({...payload,children:[{...child,academy:{...a,payment_choice:'transfer'}}]});assert.equal(res.success,false)

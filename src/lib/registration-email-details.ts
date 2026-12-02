@@ -113,7 +113,7 @@ export async function registrationEmailDetails(source:string,id:string,kind:stri
       const {data:receipts,error:paymentError}=await db.from('payments').select('amount,status,manual_receipt_allocations(*)').eq('ref_id',link.enrollment_id)
       if(paymentError||!receipts?.length) throw new Error('Campus payment unavailable')
       const due=receipts.filter(p=>['pending','failed','overdue'].includes(p.status)).reduce((n,p)=>n+receiptBalance(p).remaining,0)
-      payment=due?(r.campus_details?.payment_choice === 'cash' ? `Importe pendiente: ${due.toFixed(2)} €\nForma de pago · Campus: efectivo. Contacta por WhatsApp https://wa.me/34691179600 para acordar la entrega. El pago se registrará cuando se reciba el efectivo.` : await transfer(due,r.child_name)):'No consta un pago pendiente para esta inscripción.'
+      payment=due?`${r.campus_details?.payment_choice === 'cash' ? 'Forma de pago elegida · Campus: efectivo. Contacta por WhatsApp https://wa.me/34691179600 para acordar la entrega. Si prefieres pagar por transferencia, también puedes utilizar estos datos bancarios:' : 'Forma de pago elegida · Campus: transferencia bancaria.'}\n\n${await transfer(due,r.child_name)}\nEfectivo y transferencia son alternativas: paga una sola vez. Si ya lo has abonado, no repitas el pago y avísanos para comprobarlo.`:'No consta un pago pendiente para esta inscripción.'
       const p=r.campus_details?.program_snapshot
       if(p) detail+=`\n${r.campus_details.schedule} · ${r.campus_details.location}\n${p.weeks.filter((w:{id:string})=>r.campus_details.weeks.includes(w.id)).map((w:{label:string})=>w.label).join('\n')}\nModalidad: ${r.campus_details.role}`
     } else return null

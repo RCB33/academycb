@@ -65,7 +65,7 @@ global.fetch = () => { throw new Error('Network is forbidden in this suite') }
     assert.equal(invalid.success, false)
     assert.doesNotMatch(invalid.error, /Invalid option|expected one of/)
     for (const academy of ['cash', 'monthly_card']) {
-        for (const campus of ['transfer']) {
+        for (const campus of ['cash', 'transfer']) {
             for (const includeTournament of [false, true]) {
                 const result = await request([{ ...child, payment_choice: academy, campus_interest: 'yes', campus_payment_choice: campus, tournament_interest: includeTournament ? 'yes' : 'no', tournament_payment_choice: 'transfer' }])
                 assert.equal(result.success, true)
@@ -85,7 +85,7 @@ global.fetch = () => { throw new Error('Network is forbidden in this suite') }
         assert.equal((await request([{ ...child, payment_choice }, { ...child, service: 'campus', activity_id: campusId, payment_choice: 'transfer' }])).error, academyPaymentMessage)
     }
     const policy = load('src/lib/enrollment-payment.ts')
-    for (const campus_payment_choice of ['cash', 'monthly_card', '', undefined]) {
+    for (const campus_payment_choice of ['monthly_card', '', undefined]) {
         assert.equal((await request([{ ...child, campus_interest: 'yes', campus_payment_choice }])).error, policy.campusPaymentMessage)
         assert.equal(rows.length, 0)
     }
@@ -111,21 +111,19 @@ global.fetch = () => { throw new Error('Network is forbidden in this suite') }
         assert.match(html, new RegExp('name="'+service+'_payment_choice"'))
         assert.ok(html.includes(policy.paymentMessages[service]))
     }
-    assert.equal((await request([child, { ...child, service:'campus',activity_id:campusId,payment_choice:'transfer' }, { ...child, service:'tournament',activity_id:campusId,payment_choice:'transfer' }])).success,true)
+    assert.equal((await request([child, { ...child, service:'campus',activity_id:campusId,payment_choice:'cash' }, { ...child, service:'tournament',activity_id:campusId,payment_choice:'transfer' }])).success,true)
     assert.equal(rows.length,3)
     assert.equal((await request([child,child])).success,false)
     assert.equal(rows.length,0,'Duplicate requests remain atomic')
-    assert.equal((await request([{ ...child, campus_interest:'yes', campus_payment_choice:'transfer', linked_child_id:campusId }])).success,false)
+    assert.equal((await request([{ ...child, campus_interest:'yes', campus_payment_choice:'cash', linked_child_id:campusId }])).success,false)
     assert.equal(rows.length,0,'Combined requests do not bypass guardian ownership')
     reset();campusAvailable=false
-    assert.equal((await createEnrollmentRequest({ ...family,children:[child,{ ...child,service:'campus',activity_id:campusId,payment_choice:'transfer' }] })).success,false)
+    assert.equal((await createEnrollmentRequest({ ...family,children:[child,{ ...child,service:'campus',activity_id:campusId,payment_choice:'cash' }] })).success,false)
     assert.equal(rows.length,0,'Unavailable activities do not insert partial requests')
     assert.deepEqual(policy.requestedPaymentChoices({service:'academy',academy_details:{payment_choice:'transfer',requested_payments:{academy:'transfer',campus:'monthly_card',tournament:'cash'}}}),{},'Invalid historical preferences are never presented as allowed')
     assert.deepEqual(policy.requestedPaymentChoices({service:'academy',academy_details:{payment_choice:'cash',requested_payments:{academy:'cash',campus:'transfer',tournament:'transfer'}}}),{academy:'cash',campus:'transfer',tournament:'transfer'})
     const campusSchema = load('src/lib/campus-registration.ts').campusRegistrationSchemaFor()
-    assert.equal(campusSchema.shape.payment_choice.parse('transfer'),'transfer')
-    assert.equal(campusSchema.shape.payment_choice.safeParse('cash').success,false)
-    assert.deepEqual(policy.requestedPaymentChoices({service:'campus',campus_details:{payment_choice:'cash'}}),{campus:'cash'},'Historical cash agreements remain visible')
+    for (const value of ['cash','transfer']) assert.equal(campusSchema.shape.payment_choice.parse(value),value)
     assert.equal(campusSchema.shape.payment_choice.safeParse('monthly_card').success,false)
     assert.equal(campusSchema.shape.payment_choice.parse(undefined),'transfer','Previous dedicated Campus forms were transfer-only')
     const tournamentSchema = load('src/lib/christmas-tournaments.ts').tournamentRegistrationSchema

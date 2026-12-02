@@ -108,7 +108,7 @@ function load(file) {
   result = await details('enrollment','test-request','reviewed')
   assert.match(result.message,/Campus: efectivo/)
   assert.match(result.message,/97\.00 €/)
-  assert.doesNotMatch(result.message,/IBAN|transferencia|MOCK-ONLY/i,'Cash Campus confirmations never give bank transfer instructions')
+  assert.match(result.message,/Titular: Academy/);assert.match(result.message,/IBAN: MOCK-ONLY/);assert.match(result.message,/Concepto: Jugador de prueba/);assert.match(result.message,/paga una sola vez/);assert.match(result.message,/Si prefieres pagar por transferencia/);assert.doesNotMatch(result.message,/Stripe|tarjeta/)
   rows.enrollment_requests = { service:'academy',child_name:'QA',activity_name:'Academia + Campus + Torneos',status:'new',academy_details:{...a,requested_payments:{academy:'monthly_card',campus:'cash',tournament:'transfer'}} }
   result = await details('enrollment','test-request','received')
   assert.match(result.message,/Academia: Tarjeta con Stripe/)
