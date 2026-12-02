@@ -18,7 +18,7 @@ const actionClass='inline-flex min-h-10 items-center justify-center gap-2 rounde
 function RowDetails({row,month}:{row:OverviewRow;month:string}) {
   const [all,setAll]=useState(false)
   const receipts=all?row.receipts:row.receipts.filter(r=>r.period===month)
-  return <div className="space-y-4 p-5 text-left">
+  return <div className="sticky left-0 w-[calc(100cqw-2px)] max-w-[1200px] space-y-4 p-5 text-left">
     <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-base font-bold text-navy">Detalle de {row.full_name}</h3><div className="flex flex-wrap gap-2"><Link className={actionClass} href={`/admin/crm/alumnos/${row.id}?tab=finance#player-tabs`}>Gestionar pagos</Link><Link className={actionClass} href={`/admin/crm/alumnos/${row.id}#inscripciones`}>Gestionar actividades</Link><Link className={actionClass} href={`/admin/crm/alumnos/${row.id}#tutores`}>Completar ficha y tutores</Link></div></div>
     {!!row.flags.length&&<div className="flex flex-wrap gap-2">{row.flags.map((f,i)=><Link key={i} href={f.href} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:underline">{f.label} →</Link>)}</div>}
     {!!row.requests.length&&<div className="rounded-xl border bg-white p-3"><p className="mb-2 text-xs font-bold uppercase text-slate-500">Solicitudes por revisar</p>{row.requests.map(r=><Link className="block py-1 text-sm font-semibold text-navy underline" key={r.id} href={r.href}>{r.section} · {r.name} →</Link>)}</div>}
@@ -64,7 +64,7 @@ export function PlayerGeneralView({data}:{data:PlayerOverview}) {
     </div>
     {data.unlinkedRequests>0&&<Link href="/admin/solicitudes" className="block rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><strong>{data.unlinkedRequests} solicitudes por revisar sin ficha en este listado.</strong> Abrir Solicitudes →</Link>}
     {data.unlinkedPayments>0&&<Link href="/admin/finanzas" className="block rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">Hay {data.unlinkedPayments} recibo(s) sin jugador asignado. No se incluyen en los importes de esta tabla. Revisar en Finanzas →</Link>}
-    <div aria-busy={pending} tabIndex={0} role="region" aria-label="Tabla general de jugadores. Desplázate horizontalmente para ver todas las columnas." className="max-h-[70vh] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-gold [&:fullscreen]:max-h-none">
+    <div aria-busy={pending} tabIndex={0} role="region" aria-label="Tabla general de jugadores. Desplázate horizontalmente para ver todas las columnas." className="[container-type:inline-size] max-h-[70vh] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-gold [&:fullscreen]:max-h-none">
       <table className="w-full min-w-[2000px] border-separate border-spacing-0 text-left text-sm">
         <caption className="sr-only">Jugadores, actividades, tarifas y situación de cobros. Importes en euros, IVA incluido.</caption>
         <thead className="sticky top-0 z-20 text-[11px] uppercase tracking-wide text-slate-500"><tr>
