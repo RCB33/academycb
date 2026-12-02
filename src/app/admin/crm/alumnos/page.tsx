@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getAdminWorkspace } from "@/lib/admin-workspace";
 import { PlayersOverview } from "@/components/management/dashboard";
+import { ExportPlayersButton } from "@/components/admin/export-players-button";
 export default async function Players() {
   const data = await getAdminWorkspace();
   return (
@@ -17,13 +18,17 @@ export default async function Players() {
             Los datos de sus tutores, actividades y pagos están en la ficha de cada jugador.
           </p>
         </div>
+        <div className="flex flex-wrap gap-3">
+        <ExportPlayersButton />
         <Link
           href="/admin/crm/alumnos/archivo"
           className="inline-flex min-h-12 items-center justify-center rounded-xl border bg-white px-4 py-3 text-sm font-semibold"
         >
           Archivo y herramientas →
         </Link>
+        </div>
       </header>
+      <p className="text-sm text-slate-500">El Excel incluye todos los jugadores sin archivar y sus tutores, sin solicitudes pendientes. Es una copia: los cambios en Excel no modifican el portal.</p>
       <PlayersOverview players={data.players} />
     </div>
   );

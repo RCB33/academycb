@@ -47,6 +47,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
+    "exceljs": "4.4.0",
     "framer-motion": "^12.29.0",
     "lucide-react": "^0.563.0",
     "next": "16.4.5",
@@ -55,12 +56,12 @@
     "react-dom": "19.2.3",
     "react-signature-canvas": "^1.1.0-alpha.2",
     "recharts": "^3.7.0",
+    "sharp": "0.35.5",
     "sonner": "^2.0.7",
+    "stripe": "22.6.2",
     "tailwind-merge": "^3.4.0",
     "tailwindcss-animate": "^1.0.7",
-    "zod": "4.6.6",
-    "stripe": "22.6.2",
-    "sharp": "0.35.5"
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
