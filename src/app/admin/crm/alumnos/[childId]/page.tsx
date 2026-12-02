@@ -51,8 +51,9 @@ import { ReportDownloadButton } from "@/components/admin/report-download-button"
 import { getGuardiansSignatures } from "@/app/actions/signatures"
 import { ShieldCheck } from "lucide-react"
 
-export default function StudentProfilePage({ params }: { params: Promise<{ childId: string }> }) {
+export default function StudentProfilePage({ params, searchParams }: { params: Promise<{ childId: string }>; searchParams: Promise<{tab?:string}> }) {
     const { childId } = use(params)
+    const requestedTab = use(searchParams).tab
     const [student, setStudent] = useState<any>(null)
     const [metrics, setMetrics] = useState<any>(null)
     const [metricsHistory, setMetricsHistory] = useState<any[]>([])
@@ -64,7 +65,7 @@ export default function StudentProfilePage({ params }: { params: Promise<{ child
     const [paymentsData, setPaymentsData] = useState<{ memberships: any[], payments: any[], error?: string }>({ memberships: [], payments: [] })
     const [plans, setPlans] = useState<any[]>([])
     const [assignmentTeams,setAssignmentTeams]=useState<import('@/lib/family-plan').AssignmentTeam[]>([])
-    const [activeTab,setActiveTab]=useState('overview')
+    const [activeTab,setActiveTab]=useState(requestedTab==='finance'?'finance':'overview')
     const [studentAchievements, setStudentAchievements] = useState<any[]>([])
     const [signatures, setSignatures] = useState<any[]>([])
     const [attendanceStats, setAttendanceStats] = useState({ total: 0, present: 0, percentage: "0" })
