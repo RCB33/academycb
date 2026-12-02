@@ -436,7 +436,7 @@ export default function StudentProfilePage({ params, searchParams }: { params: P
                 </CardContent>
             </Card>
 
-            {!paymentsData.error && <PlayerMonthlyPayments payments={paymentsData.payments} onViewPayments={() => { setActiveTab('finance'); document.getElementById('player-tabs')?.scrollIntoView({ behavior: 'smooth' }) }} />}
+            {!paymentsData.error && <PlayerMonthlyPayments payments={paymentsData.payments} childId={childId} onSaved={fetchStudentData} onViewPayments={() => { setActiveTab('finance'); document.getElementById('player-tabs')?.scrollIntoView({ behavior: 'smooth' }) }} />}
 
             <section id="inscripciones" className="mb-6 rounded-3xl border border-gold/25 bg-gradient-to-r from-amber-50 to-white p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-amber-800">Ficha única del jugador</p><h2 className="mt-2 text-lg font-bold text-navy">Familia, actividades y pagos</h2><p className="mt-2 text-sm text-slate-600">Revisa el tutor y elige la actividad. La inscripción y el ingreso se gestionan por separado.</p></div><Link href="/admin/solicitudes" className="rounded-xl border bg-white px-4 py-2 text-xs font-bold">Solicitudes de familias →</Link></div>
