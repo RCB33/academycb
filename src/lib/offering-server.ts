@@ -3,7 +3,7 @@ import { academyPaymentMessage } from '@/lib/enrollment-payment'
 import { stripeCheckoutMode } from '@/lib/stripe-availability'
 import { createHash } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { academyQuote, campusOfferSchema, groupSchema, planSchema, tournamentProgramSchema, type AcademyOffer, type CampusOffer, type TournamentOffer } from '@/lib/offering'
+import { academyQuote, academyEquipmentSelection, campusOfferSchema, groupSchema, planSchema, tournamentProgramSchema, type AcademyOffer, type CampusOffer, type TournamentOffer } from '@/lib/offering'
 
 // Explicit projections: public consumers never receive staff, families or bank secrets.
 export const groupColumns='id,name,schedule,category_id,max_players,status,public_offer,updated_at'
@@ -13,14 +13,16 @@ export function offeringVersion(value:unknown) { return createHash('sha256').upd
 
 export async function getAcademyOffer(includeUnpublished=false):Promise<AcademyOffer> {
   const db=createAdminClient()
-  const [groups,plans]=await Promise.all([
+  const [groups,plans,equipment]=await Promise.all([
     db.from('teams').select(groupColumns).not('public_offer','is',null).order('created_at').order('id'),
     db.from('membership_plans').select(planColumns).not('sessions_per_week','is',null).order('sort_order').order('id'),
+    db.from('store_products').select('id,name,price,sizes,size_guide_url').eq('id','08233f36-e02a-435d-a4f3-b853ccd21018').eq('is_active',true).eq('variant_type','size').maybeSingle(),
   ])
-  if(groups.error||plans.error) throw new Error('No se pudo cargar la oferta de Academia. Inténtalo de nuevo.')
+  if(groups.error||plans.error||equipment.error) throw new Error('No se pudo cargar la oferta de Academia. Inténtalo de nuevo.')
   // Private/inactive drafts need not satisfy the published offer schema. Filter
   // them before parsing so an incomplete internal plan cannot break registration.
   const result={
+    equipment:equipment.data?{...equipment.data,price:Number(equipment.data.price)}:null,
     groups:(groups.data||[]).filter(g=>includeUnpublished||(g.status==='active'&&g.public_offer?.published===true)).map(g=>({...groupSchema.parse(g),id:g.id,updated_at:g.updated_at})).sort((a,b)=>a.public_offer.order-b.public_offer.order),
     plans:(plans.data||[]).filter(p=>includeUnpublished||p.is_active===true).map(p=>({...planSchema.parse({...p,description:p.description||''}),id:p.id,updated_at:p.updated_at})),
   }
@@ -40,7 +42,7 @@ export async function getTournamentOffer():Promise<TournamentOffer> {
   if(error||!data) throw new Error('No se pudo cargar la oferta de Torneos.')
   return {...tournamentProgramSchema.parse(data.public_program),version:data.updated_at}
 }
-export async function academySelection(input:{plan_id:string;group_id:string;second_group_id?:string;start_date:string;plus:boolean;offer_version:string;payment_choice:string},birthDate:string) {
+export async function academySelection(input:{plan_id:string;group_id:string;second_group_id?:string;start_date:string;plus:boolean;offer_version:string;payment_choice:string;equipment_ack?:string;equipment_owns?:string;equipment_size?:string;equipment_foot_size?:string},birthDate:string) {
   if(!['cash','monthly_card'].includes(input.payment_choice)) throw new Error(academyPaymentMessage)
   const offer=await getAcademyOffer()
   if(input.offer_version!==offer.version) throw new Error('Los horarios o precios han cambiado. Recarga y revisa tu selección antes de enviarla.')
@@ -56,5 +58,6 @@ export async function academySelection(input:{plan_id:string;group_id:string;sec
     const year=Number(birthDate.slice(0,4))
     if(birth_from!==null&&birth_to!==null&&(year<birth_from||year>birth_to)) throw new Error(`${g.name}: grupo para nacidos entre ${birth_from} y ${birth_to}.`)
   }
-  return {version:offer.version,plan,groups,start_date:input.start_date,payment_choice:input.payment_choice,quote:academyQuote(plan,input.start_date,input.plus)}
+  const equipment=academyEquipmentSelection(offer.equipment,input)
+  return {version:offer.version,plan,groups,start_date:input.start_date,payment_choice:input.payment_choice,equipment,quote:academyQuote(plan,input.start_date,input.plus,equipment.price)}
 }

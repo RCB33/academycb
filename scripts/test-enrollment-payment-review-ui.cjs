@@ -16,4 +16,10 @@ const paid=render(checked);assert.match(paid,/Pagado en efectivo/);assert.match(
 const missingDate=render({...checked,9:[{month:'2026-12',paid_date:''}]});assert.match(missingDate,/<button[^>]*disabled=""[^>]*>Aceptar plaza/)
 const newPrice=render({...checked,6:'60',8:'Descuento acordado'});assert.match(newPrice,/60,00/)
 const missingReason=render({...checked,6:'60'});assert.match(missingReason,/<button[^>]*disabled=""[^>]*>Aceptar plaza/)
+context.request.academy_details.equipment={name:'Uniforme Academy',price:65,size:'S',foot_size:'34.5',owns:false,acknowledged:true}
+const pendingKit=render(checked);assert.match(pendingKit,/Número de pie/);assert.match(pendingKit,/65,00/);assert.match(pendingKit,/<button[^>]*disabled=""[^>]*>Aceptar plaza/)
+const checkedKit=render({...checked,15:true});assert.doesNotMatch(checkedKit,/<button[^>]*disabled=""[^>]*>Aceptar plaza/)
+context.request.academy_details.equipment={...context.request.academy_details.equipment,price:0,owns:true,size:'',foot_size:''}
+const ownsKit=render(checked);assert.match(ownsKit,/declara que ya la tiene/);assert.match(ownsKit,/<button[^>]*disabled=""[^>]*>Aceptar plaza/)
+assert.doesNotMatch(render({...checked,15:true}),/<button[^>]*disabled=""[^>]*>Aceptar plaza/)
 console.log('PASS review UI: prices/payment method, cash month/date, January start, no initial charge, explicit confirmation and disabled acceptance for incomplete review. SSR only.')

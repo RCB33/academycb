@@ -11,6 +11,7 @@ import { isAllowedEnrollmentPayment, paymentMessages, paymentChoicesText, paymen
 const serviceSchema = z.enum(['academy', 'campus', 'tournament'])
 
 export const enrollmentSchema = z.object({
+    equipment_ack:z.string().optional(),equipment_owns:z.string().optional(),equipment_size:z.string().max(80).optional(),equipment_foot_size:z.string().max(10).optional(),
     plan_id: z.string().optional(), group_id: z.string().optional(), second_group_id: z.string().optional(),
     start_date: z.string().optional(), plus: z.enum(['yes','no','']).optional(), offer_version: z.string().optional(), payment_choice: z.enum(['monthly_card','cash','transfer',''], { error: 'Elige una forma de pago válida: efectivo, tarjeta con Stripe o transferencia cuando corresponda.' }).optional(),
     campus_interest: z.enum(['yes', 'no', '']).optional(),
@@ -40,7 +41,7 @@ export const enrollmentSchema = z.object({
 
 export type EnrollmentPayload = z.input<typeof enrollmentSchema>
 const familyEnrollmentSchema = enrollmentSchema.omit({ service: true, activity_id: true, child_name: true, birth_date: true }).extend({
-    children: z.array(enrollmentSchema.pick({ service: true, activity_id: true, child_name: true, birth_date: true, linked_child_id: true, plan_id:true,group_id:true,second_group_id:true,start_date:true,plus:true,offer_version:true,payment_choice:true,campus_interest:true,tournament_interest:true,campus_payment_choice:true,tournament_payment_choice:true })).min(1).max(6, 'Puedes enviar hasta 6 jugadores a la vez.'),
+    children: z.array(enrollmentSchema.pick({ service: true, activity_id: true, child_name: true, birth_date: true, linked_child_id: true, equipment_ack:true,equipment_owns:true,equipment_size:true,equipment_foot_size:true,plan_id:true,group_id:true,second_group_id:true,start_date:true,plus:true,offer_version:true,payment_choice:true,campus_interest:true,tournament_interest:true,campus_payment_choice:true,tournament_payment_choice:true })).min(1).max(6, 'Puedes enviar hasta 6 jugadores a la vez.'),
 })
 export type EnrollmentResult = { success: true; message: string } | { success: false; error: string }
 
@@ -110,7 +111,7 @@ export async function createEnrollmentRequest(payload: unknown): Promise<Enrollm
         }
         let academyDetails = null
         if(child.service==='academy') {
-            try { academyDetails=await academySelection({plan_id:child.plan_id||'',group_id:child.group_id||'',second_group_id:child.second_group_id,start_date:child.start_date||'',plus:child.plus==='yes',offer_version:child.offer_version||'',payment_choice:child.payment_choice!},child.birth_date) }
+            try { academyDetails=await academySelection({equipment_ack:child.equipment_ack,equipment_owns:child.equipment_owns,equipment_size:child.equipment_size,equipment_foot_size:child.equipment_foot_size,plan_id:child.plan_id||'',group_id:child.group_id||'',second_group_id:child.second_group_id,start_date:child.start_date||'',plus:child.plus==='yes',offer_version:child.offer_version||'',payment_choice:child.payment_choice!},child.birth_date) }
             catch(e) { return {success:false,error:e instanceof Error?e.message:'Revisa tu elección de Academia.'} }
         }
         if(child.linked_child_id) {

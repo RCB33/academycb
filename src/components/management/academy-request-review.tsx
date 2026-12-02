@@ -28,12 +28,13 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
   const [historyReviewed, setHistoryReviewed] = useState(false)
   const today = new Date().toLocaleDateString('en-CA', {timeZone:'Europe/Madrid'})
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [accepted, setAccepted] = useState(false), [notice, setNotice] = useState('')
+  const [equipmentReviewed,setEquipmentReviewed]=useState(false)
   let quote: ReturnType<typeof reviewedAcademyQuote> | null = null
   try { quote = reviewedAcademyQuote(context, startDate, chargeEnrollment, chargePlus, Number(monthlyPrice)) } catch { /* Invalid or incomplete date: keep acceptance disabled. */ }
   const historical = pastIncorporation(startDate, today)
   const schedule = quote ? reviewedPaymentSchedule(quote,startDate,paidMonths,today) : null
   const reviewPending = historical && !historyReviewed
-  const paymentReviewValid = historyReviewed && (Number(monthlyPrice) === d.plan.price || priceReason.trim().length >= 5)
+  const paymentReviewValid = historyReviewed && (!d.equipment || equipmentReviewed) && (Number(monthlyPrice) === d.plan.price || priceReason.trim().length >= 5)
     && paidMonths.every(p=>p.paid_date && p.paid_date <= today && schedule?.months.some(m=>m.month===p.month) && p.month<=today.slice(0,7))
   const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7'
 
@@ -46,6 +47,7 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
     }
     const retained = retainedAcademyReviewInput(result.context, startDate, chargeEnrollment, chargePlus)
     setHistoryReviewed(false)
+    setEquipmentReviewed(false)
     setContext(result.context)
     setStartDate(retained.startDate)
     setChargeEnrollment(retained.chargeEnrollment)
@@ -67,7 +69,7 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
     inFlight.current = true
     setBusy(true); setError(''); setReviewMessage('')
     try {
-      const result = await convertEnrollmentRequest(r.id, { startDate, chargeEnrollment, chargePlus, revision: context.revision, paymentReview:{monthly_price:Number(monthlyPrice),payment_choice:paymentChoice as 'cash'|'monthly_card',price_reason:priceReason,paid_months:paidMonths,history_reviewed:historyReviewed} })
+      const result = await convertEnrollmentRequest(r.id, { startDate, chargeEnrollment, chargePlus, revision: context.revision, paymentReview:{monthly_price:Number(monthlyPrice),payment_choice:paymentChoice as 'cash'|'monthly_card',price_reason:priceReason,paid_months:paidMonths,history_reviewed:historyReviewed,equipment_reviewed:equipmentReviewed} })
       if (!result.success) {
         if ('reviewStale' in result && result.reviewStale) await updateReview()
         else setError(result.error || 'No se pudo aceptar la plaza.')
@@ -83,7 +85,7 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
     <header className="rounded-2xl bg-navy p-6 text-white sm:p-8">
       <span className="text-xs font-bold uppercase tracking-widest text-gold">Academia · Revisión de plaza</span>
       <h1 className="mt-3 text-2xl font-bold sm:text-3xl">{r.child_name}</h1>
-      <p className="mt-2 text-sm text-slate-200">Revisa la cuota, la forma de pago, los meses abonados, la matrícula y el Plus antes de enviar la bienvenida.</p>
+      <p className="mt-2 text-sm text-slate-200">Revisa la cuota, la forma de pago, los meses abonados, la matrícula, el Plus y la equipación antes de enviar la bienvenida.</p>
       <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm"><span className="flex items-center gap-2"><UserRound size={16} /> {r.guardian_name}</span><span className="break-all">{r.email}</span><span>{r.phone}</span></div>
     </header>
 
@@ -117,6 +119,7 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
           {d.groups.map(g => <p key={g.id} className="mt-2 text-sm text-slate-600">{g.name} · {g.public_offer.day} · {g.schedule}</p>)}
           <p className="mt-3 text-sm text-slate-600">Pago: <strong>{d.payment_choice === 'monthly_card' ? 'Tarjeta · Stripe' : d.payment_choice === 'cash' ? 'Efectivo' : d.payment_choice}</strong></p>
           <p className="mt-2 text-sm text-slate-600">Plus anual: <strong>{d.quote.plus === 50 ? 'Solicitado · 50 € · pago único' : 'No solicitado'}</strong></p>
+          {d.equipment && <div className="mt-3 rounded-xl border border-gold/40 bg-amber-50 p-4 text-sm"><strong>Equipación de entrenamiento obligatoria</strong><p className="mt-2">{d.equipment.name}</p>{d.equipment.owns?<p className="mt-2 font-semibold">La familia declara que ya la tiene · 0 € · pendiente de comprobación.</p>:<><p className="mt-2">Talla <strong>{d.equipment.size}</strong> · Número de pie (EU): <strong>{d.equipment.foot_size}</strong></p><p className="mt-1">{euros(d.equipment.price)} · pago único, incluido con el alta.</p><p className="mt-2 text-xs text-slate-600">Comprueba la talla y coordina la entrega con la familia antes de aceptar.</p></>}</div>}
           {r.notes && <p className="mt-3 whitespace-pre-line rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{r.notes}</p>}
         </section>
         <fieldset disabled={busy} className={`${card} space-y-6 disabled:opacity-70`}>
@@ -156,7 +159,8 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
             </label>
             {!chargePlus && <p className="mt-3 flex gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"><ShieldCheck size={18} className="shrink-0" />{context.plus_recorded ? 'El Plus ya consta registrado; no se añade de nuevo.' : 'Plus ya pagado según administración. No se añadirá otro cobro de 50 €.'}</p>}
           </div>}
-          <label className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm"><input type="checkbox" checked={historyReviewed} onChange={e=>setHistoryReviewed(e.target.checked)} className="mt-1 h-5 w-5 shrink-0"/><span>He comprobado cuota, forma de pago, matrícula, Plus y todos los meses mostrados. Los meses no marcados siguen pendientes; los marcados se han cobrado en efectivo y no están registrados previamente.</span></label>
+          {d.equipment&&<label className="flex items-start gap-3 rounded-xl border border-gold/40 bg-amber-50 p-4 text-sm"><input type="checkbox" checked={equipmentReviewed} onChange={e=>setEquipmentReviewed(e.target.checked)} className="mt-1 h-5 w-5 shrink-0"/><span>{d.equipment.owns?'He comprobado que el jugador ya tiene la equipación oficial. No se le cobra otra.':'He comprobado la talla y el número de pie de la equipación y coordinaré su entrega. Se incluye una sola vez en el pago inicial.'}</span></label>}
+          <label className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm"><input type="checkbox" checked={historyReviewed} onChange={e=>setHistoryReviewed(e.target.checked)} className="mt-1 h-5 w-5 shrink-0"/><span>He comprobado cuota, forma de pago, matrícula, Plus, equipación y talla cuando corresponda, y todos los meses mostrados. Los meses no marcados siguen pendientes; los marcados se han cobrado en efectivo y no están registrados previamente.</span></label>
         </fieldset>
       </div>
       <section className={`${card} lg:sticky lg:top-6`}>
@@ -171,6 +175,7 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
             <div className="flex justify-between gap-3"><dt>Primera cuota <span className="ml-1 rounded-full bg-amber-100 px-2 py-1 font-bold text-amber-900">{quote.percent} %</span></dt><dd className="font-semibold">{euros(quote.first_month)}</dd></div>
             <div className="flex justify-between gap-3"><dt>Matrícula{quote.enrollment_fee === 0 ? ' · exenta' : ''}</dt><dd className="font-semibold">{euros(quote.enrollment_fee)}</dd></div>
             <div className="flex justify-between gap-3"><dt>Plus anual{quote.plus > 0 ? ' · pago único' : d.quote.plus === 50 ? (context.plus_recorded ? ' · ya registrado' : ' · ya pagado; no se cobra') : ' · no solicitado'}</dt><dd className="font-semibold">{euros(quote.plus)}</dd></div>
+            {d.equipment && <div className="flex justify-between gap-3"><dt>Equipación · {d.equipment.owns?'ya la tiene':`talla ${d.equipment.size} · pie ${d.equipment.foot_size} · pago único`}</dt><dd className="font-semibold">{euros(quote.equipment)}</dd></div>}
             <div className="flex items-center justify-between gap-3 border-t pt-4 text-navy"><dt className="font-bold">{paymentChoice==='monthly_card'?'Pendiente al completar Stripe':'Pendiente de pago'}</dt><dd className="text-3xl font-bold">{euros(schedule?.dueNow ?? quote.first_total)}</dd></div>
           </dl>
           {!reviewPending && paymentChoice === 'monthly_card' && (schedule?.dueNow ?? 0)>0 && <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm leading-relaxed text-amber-950"><strong>Se cobra al completar Stripe.</strong> Se incluyen solo los conceptos pendientes indicados. Los meses marcados como pagados en efectivo quedan fuera.</p>}

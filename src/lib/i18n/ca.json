@@ -1820,5 +1820,17 @@
   "Selecciona el color para ver las unidades disponibles.": "Selecciona el color per veure les unitats disponibles.",
   "El carrito se ha actualizado. Revisa las opciones, cantidades y precios antes de enviar.": "El carret s’ha actualitzat. Revisa les opcions, quantitats i preus abans d’enviar.",
   "No quedan más unidades disponibles de esa opción.": "No queden més unitats disponibles d’aquesta opció.",
-  "Hay opciones sin suficientes unidades. Reduce la cantidad o quita el artículo agotado.": "Hi ha opcions sense prou unitats. Redueix la quantitat o treu l’article esgotat."
+  "Hay opciones sin suficientes unidades. Reduce la cantidad o quita el artículo agotado.": "Hi ha opcions sense prou unitats. Redueix la quantitat o treu l’article esgotat.",
+  "Equipación de entrenamiento obligatoria": "Equipació d’entrenament obligatòria",
+  "Todos los jugadores entrenan con la equipación oficial. Si necesitas comprarla, se suma una sola vez al primer pago, junto con la cuota y los extras que correspondan.": "Tots els jugadors entrenen amb l’equipació oficial. Si l’has de comprar, s’afegeix una sola vegada al primer pagament, amb la quota i els extres que corresponguin.",
+  "Entiendo que la equipación oficial es obligatoria para entrenar en Academy.": "Entenc que l’equipació oficial és obligatòria per entrenar a Academy.",
+  "Ya tengo la equipación oficial Academy.": "Ja tinc l’equipació oficial Academy.",
+  "No se añade otra equipación al pago. Secretaría comprobará que ya la tienes antes de aceptar la plaza.": "No s’afegeix cap altra equipació al pagament. Secretaria comprovarà que ja la tens abans d’acceptar la plaça.",
+  "Talla de la equipación": "Talla de l’equipació",
+  "Número de pie para los calcetines (EU)": "Número de peu per als mitjons (EU)",
+  "Elige tu talla": "Tria la teva talla",
+  "Secretaría revisará la talla y el número de pie y coordinará la entrega de la equipación.": "Secretaria revisarà la talla i el número de peu i coordinarà el lliurament de l’equipació.",
+  "Equipación · ya la tengo, pendiente de comprobar": "Equipació · ja la tinc, pendent de comprovar",
+  "Equipación · pago único": "Equipació · pagament únic",
+  "No se pudo cargar la equipación de Academia. Recarga el formulario o contacta con Secretaría.": "No s’ha pogut carregar l’equipació d’Academy. Torna a carregar el formulari o contacta amb Secretaria."
 }

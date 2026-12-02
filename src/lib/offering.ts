@@ -33,18 +33,34 @@ export const tournamentProgramSchema = z.object({
 export type GroupOffer=z.infer<typeof groupOfferSchema>
 export type AcademyGroup=z.infer<typeof groupSchema>&{id:string;updated_at:string}
 export type AcademyPlan=z.infer<typeof planSchema>&{id:string;updated_at:string}
-export type AcademyOffer={groups:AcademyGroup[];plans:AcademyPlan[];version:string;recurring_available?:boolean}
+export type AcademyEquipmentOffer={id:string;name:string;price:number;sizes:string[];size_guide_url:string|null}
+export type AcademyEquipmentSelection={product_id:string;name:string;price:number;size:string;foot_size:string;owns:boolean;acknowledged:true}
+export type AcademyOffer={groups:AcademyGroup[];plans:AcademyPlan[];version:string;recurring_available?:boolean;equipment?:AcademyEquipmentOffer|null}
 export type CampusProgram=z.infer<typeof campusProgramSchema>
 export type CampusOffer=z.infer<typeof campusOfferSchema>&{id:string;updated_at:string}
 export type TournamentProgram=z.infer<typeof tournamentProgramSchema>
 export type TournamentOffer=TournamentProgram&{version:string}
+
+export function academyEquipmentSelection(offer:AcademyEquipmentOffer|null|undefined,input:{equipment_ack?:string;equipment_owns?:string;equipment_size?:string;equipment_foot_size?:string}):AcademyEquipmentSelection {
+  if(!offer) throw new Error('No se pudo cargar la equipación de Academia. Recarga el formulario o contacta con Secretaría.')
+  if(input.equipment_ack!=='yes') throw new Error('Confirma que la equipación oficial es obligatoria para entrenar en Academy.')
+  if(!['yes','no'].includes(input.equipment_owns||'')) throw new Error('Indica si ya tienes la equipación oficial.')
+  const owns=input.equipment_owns==='yes'
+  const size=owns?'':input.equipment_size||'',foot_size=owns?'':String(Number((input.equipment_foot_size||'').trim().replace(',','.')))
+  if(!owns&&!offer.sizes.includes(size)) throw new Error('Elige una talla disponible para la equipación.')
+  if(!owns&&(!Number.isFinite(Number(foot_size))||!Number.isInteger(Number(foot_size)*2)||Number(foot_size)<20||Number(foot_size)>50)) throw new Error('Indica el número de pie europeo para los calcetines, entre 20 y 50.')
+  money.parse(offer.price)
+  if(offer.price<=0) throw new Error('El precio de la equipación no está disponible. Contacta con Secretaría.')
+  return {product_id:offer.id,name:offer.name,price:owns?0:offer.price,size,foot_size,owns,acknowledged:true}
+}
 
 export function firstMonthPercent(startDate:string) {
   calendarDate.parse(startDate)
   const day=Number(startDate.slice(8,10))
   return day<=7?100:day<=15?75:day<=22?50:25
 }
-export function academyQuote(plan:AcademyPlan,startDate:string,plus:boolean) {
+export function academyQuote(plan:AcademyPlan,startDate:string,plus:boolean,equipmentPrice=0) {
+  money.parse(equipmentPrice)
   calendarDate.parse(startDate)
   if(startDate<plan.season_start||startDate>plan.season_end) throw new Error('La fecha de incorporación debe estar dentro de la temporada.')
   const percent=firstMonthPercent(startDate)
@@ -58,7 +74,7 @@ export function academyQuote(plan:AcademyPlan,startDate:string,plus:boolean) {
     remaining.push({month,amount:plan.price,due_date:`${month}-01`})
     date.setUTCMonth(date.getUTCMonth()+1)
   }
-  return {percent,first_month,monthly_price:plan.price,enrollment_fee:plan.enrollment_fee,plus:plus?50:0,first_total:Math.round((first_month+plan.enrollment_fee+(plus?50:0))*100)/100,remaining,season_end:plan.season_end,payment_day:1,follow_up_day:5}
+  return {percent,first_month,monthly_price:plan.price,enrollment_fee:plan.enrollment_fee,plus:plus?50:0,equipment:equipmentPrice,first_total:Math.round((first_month+plan.enrollment_fee+(plus?50:0)+equipmentPrice)*100)/100,remaining,season_end:plan.season_end,payment_day:1,follow_up_day:5}
 }
 export function offerCampusPrice(weeks:readonly string[],program:CampusProgram) {
   if(!weeks.length||new Set(weeks).size!==weeks.length||weeks.some(id=>!program.weeks.some(w=>w.id===id))) throw new Error('Selecciona semanas disponibles.')

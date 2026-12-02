@@ -11,7 +11,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getFamilyContext } from '@/lib/family-context'
 import { deliverRegistrationEmails } from '@/lib/registration-email'
 
-const academy = z.object({ plan_id:z.string(),group_id:z.string(),second_group_id:z.string().optional(),start_date:z.string(),plus:z.enum(['yes','no']),offer_version:z.string(),payment_choice:z.enum(['cash','monthly_card'],{error:academyPaymentMessage}) })
+const academy = z.object({ plan_id:z.string(),group_id:z.string(),second_group_id:z.string().optional(),start_date:z.string(),plus:z.enum(['yes','no']),offer_version:z.string(),payment_choice:z.enum(['cash','monthly_card'],{error:academyPaymentMessage}),equipment_ack:z.literal('yes',{error:'Confirma que la equipación oficial es obligatoria.'}),equipment_owns:z.enum(['yes','no']),equipment_size:z.string().max(80).optional(),equipment_foot_size:z.string().max(10).optional() })
 const schema = z.object({
     request_id:z.string().uuid(), guardian_name:enrollmentSchema.shape.guardian_name, email:enrollmentSchema.shape.email, phone:enrollmentSchema.shape.phone,
     notes:z.string().trim().max(1000),privacy_consent:z.literal(true,{error:'Acepta la política de privacidad.'}),terms_consent:z.literal(true,{error:'Acepta las condiciones de inscripción.'}),website:z.string().max(0),

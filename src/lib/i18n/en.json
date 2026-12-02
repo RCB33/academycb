@@ -1820,5 +1820,17 @@
   "Selecciona el color para ver las unidades disponibles.": "Select a color to see available stock.",
   "El carrito se ha actualizado. Revisa las opciones, cantidades y precios antes de enviar.": "The cart has been updated. Review options, quantities and prices before submitting.",
   "No quedan más unidades disponibles de esa opción.": "No more units are available for this option.",
-  "Hay opciones sin suficientes unidades. Reduce la cantidad o quita el artículo agotado.": "Some options have insufficient stock. Reduce the quantity or remove the sold-out item."
+  "Hay opciones sin suficientes unidades. Reduce la cantidad o quita el artículo agotado.": "Some options have insufficient stock. Reduce the quantity or remove the sold-out item.",
+  "Equipación de entrenamiento obligatoria": "Mandatory training kit",
+  "Todos los jugadores entrenan con la equipación oficial. Si necesitas comprarla, se suma una sola vez al primer pago, junto con la cuota y los extras que correspondan.": "All players train in the official kit. If you need to buy it, its cost is added once to your first payment, together with the training fee and any applicable extras.",
+  "Entiendo que la equipación oficial es obligatoria para entrenar en Academy.": "I understand that the official kit is mandatory for training at Academy.",
+  "Ya tengo la equipación oficial Academy.": "I already have the official Academy kit.",
+  "No se añade otra equipación al pago. Secretaría comprobará que ya la tienes antes de aceptar la plaza.": "No additional kit is charged. The academy office will check that you already have it before accepting your place.",
+  "Talla de la equipación": "Kit size",
+  "Número de pie para los calcetines (EU)": "Shoe size for socks (EU)",
+  "Elige tu talla": "Choose your size",
+  "Secretaría revisará la talla y el número de pie y coordinará la entrega de la equipación.": "The academy office will check your kit and shoe sizes and arrange delivery.",
+  "Equipación · ya la tengo, pendiente de comprobar": "Kit · already owned, awaiting confirmation",
+  "Equipación · pago único": "Kit · one-off payment",
+  "No se pudo cargar la equipación de Academia. Recarga el formulario o contacta con Secretaría.": "The Academy kit could not be loaded. Reload the form or contact the academy office."
 }

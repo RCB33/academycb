@@ -1,4 +1,4 @@
-import { academyQuote, offerCampusPrice, offerTournamentQuote, type AcademyOffer, type CampusOffer, type TournamentOffer } from '@/lib/offering'
+import { academyQuote, academyEquipmentSelection, offerCampusPrice, offerTournamentQuote, type AcademyOffer, type CampusOffer, type TournamentOffer } from '@/lib/offering'
 
 export type CombinedPlayer = {
     child_name: string; birth_date: string; linked_child_id: string
@@ -21,7 +21,7 @@ export function combinedFormData(fd: FormData, ids: number[], requestId: string)
             const fields = (keys: string[]) => Object.fromEntries(keys.map(key => [key, get(key)]))
             return {
                 child_name: get('child_name'), birth_date: get('birth_date'), linked_child_id: get('linked_child_id'),
-                ...(fd.has(p + 'academy') ? { academy: fields(['plan_id','group_id','second_group_id','start_date','plus','offer_version','payment_choice']) } : {}),
+                ...(fd.has(p + 'academy') ? { academy: fields(['plan_id','group_id','second_group_id','start_date','plus','offer_version','payment_choice','equipment_ack','equipment_owns','equipment_size','equipment_foot_size']) } : {}),
                 ...(fd.has(p + 'campus') ? { campus: {
                     ...Object.fromEntries(['payment_choice','campus_id','offer_version','team','role','allergies','health_card','medical_consent','sibling_name','preferences','size','image_consent','reason','expectations'].map(k => [k, get('campus_' + k)])),
                     weeks: fd.getAll(p + 'campus_weeks').map(String), sibling: fd.has(p + 'campus_sibling'),
@@ -51,7 +51,8 @@ export function combinedQuote(children: CombinedPlayer[], academy: AcademyOffer,
             const a = child.academy, plan = academy.plans.find(p => p.id === a.plan_id)
             try {
                 if (!plan || !a.start_date || !a.group_id || (plan.sessions_per_week === 2 && !a.second_group_id)) throw Error('incomplete')
-                const q = academyQuote(plan, a.start_date, a.plus === 'yes')
+                const equipment=academyEquipmentSelection(academy.equipment,a)
+                const q = academyQuote(plan, a.start_date, a.plus === 'yes',equipment.price)
                 lines.push({ player, activity: 'Academia · primer mes, matrícula y extras', amount: q.first_total })
                 if (q.remaining.length) monthly.push({ player, amount: q.monthly_price, count: q.remaining.length, until: q.season_end })
             } catch { complete = false }

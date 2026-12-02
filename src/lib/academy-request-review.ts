@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { academyQuote, calendarDate, type AcademyPlan, type AcademyGroup } from '@/lib/offering'
+import { academyQuote, calendarDate, type AcademyPlan, type AcademyGroup, type AcademyEquipmentSelection } from '@/lib/offering'
 
 export const academyRequestReviewSchema = z.object({
   startDate: calendarDate,
@@ -11,6 +11,7 @@ export const academyRequestReviewSchema = z.object({
     price_reason: z.string().max(500),
     paid_months: z.array(z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), paid_date: calendarDate })).max(12),
     history_reviewed: z.boolean(),
+    equipment_reviewed: z.boolean().optional(),
   }).optional(),
   revision: z.string().regex(/^[a-f0-9]{32}$/),
 })
@@ -31,6 +32,7 @@ export type AcademyRequestReviewContext = {
     academy_details: {
       plan: AcademyPlan; groups: AcademyGroup[]; start_date: string; payment_choice: string
       quote: ReturnType<typeof academyQuote>
+      equipment?: AcademyEquipmentSelection
       family_batch_id?: string
       admin_completion?: { charge_enrollment: boolean }
     }
@@ -40,7 +42,7 @@ export type AcademyRequestReviewContext = {
 export function reviewedAcademyQuote(context: AcademyRequestReviewContext, startDate: string, chargeEnrollment: boolean, chargePlus = true, monthlyPrice?: number) {
   const d = context.request.academy_details
   if (monthlyPrice !== undefined && (!Number.isFinite(monthlyPrice) || monthlyPrice <= 0 || monthlyPrice > 10000 || Math.abs(monthlyPrice * 100 - Math.round(monthlyPrice * 100)) > 0.000001)) throw Error('Cuota mensual no válida')
-  return academyQuote({ ...d.plan, price: monthlyPrice ?? d.plan.price, enrollment_fee: chargeEnrollment && !context.fee_exempt ? d.plan.enrollment_fee : 0 }, startDate, chargePlus && !context.plus_recorded && d.quote.plus === 50)
+  return academyQuote({ ...d.plan, price: monthlyPrice ?? d.plan.price, enrollment_fee: chargeEnrollment && !context.fee_exempt ? d.plan.enrollment_fee : 0 }, startDate, chargePlus && !context.plus_recorded && d.quote.plus === 50, d.equipment?.price ?? 0)
 }
 
 
@@ -61,6 +63,6 @@ export function reviewedPaymentSchedule(quote: ReturnType<typeof academyQuote>, 
   const paid = new Set(paidMonths.map(p=>p.month))
   const pending = months.filter(m=>!paid.has(m.month))
   return {months, paidTotal:months.filter(m=>paid.has(m.month)).reduce((n,m)=>n+m.amount,0),
-    dueNow:Math.round((pending.filter(m=>m.month<=cutoff).reduce((n,m)=>n+m.amount,0)+quote.enrollment_fee+quote.plus)*100)/100,
+    dueNow:Math.round((pending.filter(m=>m.month<=cutoff).reduce((n,m)=>n+m.amount,0)+quote.enrollment_fee+quote.plus+(quote.equipment??0))*100)/100,
     future:pending.filter(m=>m.month>cutoff)}
 }

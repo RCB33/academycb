@@ -2,7 +2,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), ts = requ
 const plan = { id: 'public', name: 'Academia', description: '', sessions_per_week: 1, price: 75, enrollment_fee: 30, season_start: '2026-09-15', season_end: '2027-05-31', is_active: true, updated_at: '2026-11-20' }
 const privatePlan = { ...plan, id: 'private', is_active: false, price: 0, season_start: null, season_end: null }
 let tables = { teams: [], membership_plans: [plan], campuses: [] }
-const db = { from(table) { const q = { select() { return q }, not() { return q }, order() { return q }, then(resolve, reject) { return Promise.resolve({ data: tables[table], error: null }).then(resolve, reject) } }; return q } }
+const db = { from(table) { const q = { select() { return q }, eq() { return q }, maybeSingle() { return Promise.resolve({data:null,error:null}) }, not() { return q }, order() { return q }, then(resolve, reject) { return Promise.resolve({ data: tables[table], error: null }).then(resolve, reject) } }; return q } }
 function load(file) {
     const m = { exports: {} }
     new Function('module', 'exports', 'require', ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(m, m.exports, name => {

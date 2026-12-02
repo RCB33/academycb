@@ -90,6 +90,14 @@ function load(file) {
   result=await details('enrollment','test-request','reviewed');assert.equal(result.action.label,'Pagar el importe inicial');assert.match(result.message,/no hay cargos mensuales posteriores/);a.quote.remaining=remaining
   rows.payments.forEach(p => p.status = 'paid')
   assert.match((await details('enrollment', 'test-request', 'reviewed')).message, /primer pago no tiene importes pendientes/)
+  a.equipment={name:'Uniforme Academy',price:65,size:'S',foot_size:'34.5',owns:false,acknowledged:true}
+  rows.payments.push({amount:65,status:'pending',concept_code:'kit'})
+  result=await details('enrollment','test-request','reviewed');assert.match(result.message,/Talla S · Número de pie \(EU\): 34.5 · 65.00/);assert.match(result.message,/Primer pago con tarjeta: 65.00/)
+  result=await details('enrollment','test-request','received');assert.match(result.message,/Talla S · Número de pie/)
+  a.equipment={...a.equipment,price:0,owns:true,size:'',foot_size:''};rows.payments=rows.payments.filter(p=>p.concept_code!=='kit')
+  result=await details('enrollment','test-request','received');assert.match(result.message,/ya la tienes · no se cobra otra/);assert.match(result.message,/Secretaría lo comprobará/)
+  result=await details('enrollment','test-request','reviewed');assert.match(result.message,/Comprobado por Secretaría/);assert.doesNotMatch(result.message,/Primer pago con tarjeta: 65/)
+  delete a.equipment
   rows.enrollment_requests.status = 'rejected'
   assert.equal(await details('enrollment', 'test-request', 'reviewed'), null)
   rows.enrollment_requests = { service: 'campus', child_name: 'Jugador de prueba', status: 'enrolled', activity_name: 'Campus Navidad' }

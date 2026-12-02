@@ -8,6 +8,17 @@ for(const [day,pct] of [[1,100],[7,100],[8,75],[15,75],[16,50],[22,50],[23,25],[
  assert.equal(q.remaining.length,6);assert.deepEqual(q.remaining.at(-1),{month:'2027-05',amount:75,due_date:'2027-05-01'})
 }
 assert.equal(academyQuote(plan,'2027-05-31',false).remaining.length,0)
+// A one-off uniform must never alter proration or later monthly installments.
+for(const date of ['2026-12-01','2026-12-16','2027-05-31']){
+ const base=academyQuote(plan,date,true),withEquipment=academyQuote(plan,date,true,65)
+ assert.equal(withEquipment.equipment,65)
+ assert.equal(withEquipment.first_total,base.first_total+65)
+ assert.equal(withEquipment.first_month,base.first_month)
+ assert.deepEqual(withEquipment.remaining,base.remaining)
+ assert.equal(withEquipment.monthly_price,base.monthly_price)
+}
+assert.throws(()=>academyQuote(plan,'2026-12-01',false,-1))
+assert.throws(()=>academyQuote(plan,'2026-12-01',false,65.001))
 assert.equal(academyQuote({...plan,price:75.01},'2027-05-23',false).first_month,18.75)
 assert.throws(()=>academyQuote(plan,'2027-06-01',false));assert.throws(()=>academyQuote(plan,'2026-09-14',false));assert.throws(()=>firstMonthPercent('2027-02-31'))
 assert.equal(planSchema.safeParse({...plan,price:75.001}).success,false)
