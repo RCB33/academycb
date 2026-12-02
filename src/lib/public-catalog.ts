@@ -9,7 +9,7 @@ export async function getPublicProducts(): Promise<StoreProduct[]> {
     const supabase = await createClient()
     const { data, error } = await supabase
         .from('store_products')
-        .select('id, name, description, price, stock, sizes, stock_by_size, image_url, size_guide_url')
+        .select('id, name, description, price, stock, sizes, stock_by_size, image_url, size_guide_url, variant_type')
         .eq('is_active', true)
         .order('created_at', { ascending: false })
 

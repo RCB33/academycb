@@ -6,7 +6,7 @@ import { useT } from '@/lib/i18n/client'
 import { getCartAvailability } from '@/app/actions/shop'
 import { sizeAvailable } from '@/lib/store-inventory'
 
-export type CartItem = { id: string; product_id: string; name: string; price: number; size: string; quantity: number; image_url: string; availableStock?: number }
+export type CartItem = { id: string; product_id: string; name: string; price: number; size: string; variant_type?: 'size' | 'color'; quantity: number; image_url: string; availableStock?: number }
 interface CartContextType {
   items: CartItem[]; addToCart: (item: Omit<CartItem, 'id'>) => void; removeFromCart: (id: string) => void;
   updateQuantity: (id: string, quantity: number) => void; clearCart: () => void;
@@ -37,10 +37,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const availableStock = product ? sizeAvailable(product, item.size) : 0
         const price = product ? Number(product.price) : item.price
         if (availableStock < item.quantity || item.price !== price) valid = false
-        return { ...item, availableStock, price }
+        return { ...item, availableStock, price, variant_type: product?.variant_type || item.variant_type || 'size' as const }
       })
       itemsRef.current = next; setItems(next)
-      if (!valid) toast.info(translate('El carrito se ha actualizado. Revisa las tallas, cantidades y precios antes de enviar.'))
+      if (!valid) toast.info(translate('El carrito se ha actualizado. Revisa las opciones, cantidades y precios antes de enviar.'))
       return valid
     } catch { toast.error(translate('No se pudieron comprobar las existencias. Vuelve a intentarlo.')); return false }
     finally { setStockChecking(false) }
@@ -49,7 +49,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   function addToCart(item: Omit<CartItem, 'id'>) {
     const id = `${item.product_id}-${item.size}`, current = itemsRef.current, existing = current.find(i => i.id === id)
     const quantity = (existing?.quantity || 0) + item.quantity
-    if (quantity > Math.min(item.availableStock ?? 0, 20)) { toast.error(translate('No quedan más unidades disponibles de esa talla.')); return }
+    if (quantity > Math.min(item.availableStock ?? 0, 20)) { toast.error(translate('No quedan más unidades disponibles de esa opción.')); return }
     if (!existing && current.length >= 20) { toast.error(translate('Máximo 20 artículos distintos por pedido.')); return }
     const next = existing ? current.map(i => i.id === id ? { ...i, ...item, quantity } : i) : [...current, { ...item, id }]
     itemsRef.current = next; setItems(next); setIsCartOpen(true); toast.success(translate('Artículo añadido al carrito.'))

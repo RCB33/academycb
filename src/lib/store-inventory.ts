@@ -1,14 +1,15 @@
 import { z } from 'zod'
 import { validSizeGuideUrl } from './size-guide'
 
-export const stockBySizeSchema = z.record(z.string().min(1).max(20).refine(s => s === s.trim(), 'La talla no puede empezar ni terminar con espacios.'), z.number().int().min(0).max(100000)).superRefine((stock, ctx) => {
+export const stockBySizeSchema = z.record(z.string().min(1).max(80).refine(s => s === s.trim(), 'La opción no puede empezar ni terminar con espacios.'), z.number().int().min(0).max(100000)).superRefine((stock, ctx) => {
   const sizes = Object.keys(stock)
-  if (!sizes.length || sizes.length > 20 || new Set(sizes.map(s => s.toLowerCase())).size !== sizes.length || sizes.some(s => ['__proto__','constructor','prototype'].includes(s))) ctx.addIssue({ code: 'custom', message: 'Indica entre 1 y 20 tallas distintas y sus existencias.' })
+  if (!sizes.length || sizes.length > 20 || new Set(sizes.map(s => s.toLowerCase())).size !== sizes.length || sizes.some(s => ['__proto__','constructor','prototype'].includes(s))) ctx.addIssue({ code: 'custom', message: 'Indica entre 1 y 20 opciones distintas y sus existencias.' })
 })
 export const productSchema = z.object({
   id: z.string().uuid().optional(), updated_at: z.string().optional(),
   name: z.string().trim().min(2).max(120), description: z.string().trim().max(1000),
   price: z.number().min(0).max(100000).refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.000001, 'Usa como máximo dos decimales.'),
+  variant_type: z.enum(['size','color']).default('size'),
   stock_by_size: stockBySizeSchema,
   image_url: z.string().url().refine(value => value.startsWith('https://')),
   size_guide_url: z.string().refine(validSizeGuideUrl, 'Sube una guía de tallas válida.').nullable().optional(),
@@ -17,6 +18,7 @@ export const productSchema = z.object({
 export type StoreProduct = {
   id: string; name: string; description: string; price: number; stock: number;
   sizes: string[]; stock_by_size: Record<string, number>; image_url: string | null;
+  variant_type?: 'size' | 'color';
   size_guide_url?: string | null;
   is_active?: boolean; updated_at?: string;
 }

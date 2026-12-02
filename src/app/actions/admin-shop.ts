@@ -17,7 +17,7 @@ export async function upsertProduct(input: unknown) {
   // Conditional update prevents an old admin form from overwriting a new order's stock.
   const query = id ? supabase.from('store_products').update(data).eq('id', id).eq('updated_at', updated_at!) : supabase.from('store_products').insert(data)
   const { data: saved, error } = await query.select('id').maybeSingle()
-  if (error) return { success: false, error: error.message.startsWith('Hay pedidos pendientes') ? error.message : 'No se pudo guardar el producto. Revisa las tallas y las existencias.' }
+  if (error) return { success: false, error: error.message.startsWith('Hay pedidos pendientes') ? error.message : 'No se pudo guardar el producto. Revisa las opciones y las existencias.' }
   refreshShop()
   if (!saved) return { success: false, error: 'El producto o su stock han cambiado. Cierra este formulario y vuelve a abrirlo antes de guardar.' }
   return { success: true }

@@ -27,5 +27,7 @@ console.log('PASS next due vs future, family/player scope, actual payment dates,
 const held=overview([{...receipt('old','a','2026-09-15'),underReview:true}, {...paid,underReview:true}],'2026-11-27');assert.equal(held.review.length,1);assert.equal(held.dueTotal,0);assert.equal(held.history.length,1);assert.equal(held.history[0].amount,75);
 
 const actionable=renderToStaticMarkup(React.createElement(Component,{students:[{id:'a',full_name:'Jugador A'}],plans,receipts,requests:[],contracts:[],today:'2026-12-01',mode:'live',monthlyActionAvailable:true,management:React.createElement('button',null,'Pagar este mes y activar mensualidades')}))
-assert.match(actionable,/<details open=""/)
+assert.match(actionable,/<details[^>]*open=""/)
 assert.match(actionable,/Pagar este mes y activar mensualidades/)
+
+assert.match(actionable,/Change payment method/); assert.match(actionable,/Even if you chose cash/); assert(actionable.indexOf('id="payment-options"')<actionable.indexOf('Payments made'));

@@ -206,6 +206,7 @@ export default function CartDrawer() {
                                                     <h3 className="text-base font-heading font-bold text-navy uppercase truncate pr-4">{translate(item.name)}</h3>
                                                     <span className="font-heading font-bold text-primary">{translate(item.price.toFixed(2))}{translate("€")}</span>
                                                 </div>
+                                                <p className="mt-1 break-words text-sm text-slate-600">{translate(item.variant_type === 'color' ? 'Color' : 'Talla')}: {item.size}</p>
                                                 <div className="flex items-center gap-4 mt-3">
                                                     <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden h-8">
                                                         <button
@@ -243,7 +244,7 @@ export default function CartDrawer() {
                         </div>
 
                         {orderError && <p role="alert" className="mx-6 rounded-lg bg-red-50 p-3 text-sm text-red-700">{translate(orderError)}</p>}
-                        {cart.some(i => i.availableStock !== undefined && i.quantity > i.availableStock) && <p role="alert" className="mx-6 py-2 text-sm text-red-700">{translate("Hay tallas sin suficientes unidades. Reduce la cantidad o quita el artículo agotado.")}</p>}
+                        {cart.some(i => i.availableStock !== undefined && i.quantity > i.availableStock) && <p role="alert" className="mx-6 py-2 text-sm text-red-700">{translate("Hay opciones sin suficientes unidades. Reduce la cantidad o quita el artículo agotado.")}</p>}
                         {/* Footer / Checkout */}
                         {translate(cart.length > 0 && (
                             <div className="bg-gray-50 px-6 py-6 border-t font-heading">

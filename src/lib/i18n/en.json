@@ -1813,5 +1813,12 @@
   "Abrir o descargar PDF": "Open or download PDF",
   "Abrir imagen original": "Open original image",
   "Si no aparece el documento, pulsa «Abrir o descargar PDF».": "If the document does not appear, select “Open or download PDF”.",
-  "No se pudo cargar la imagen. Puedes abrir el archivo original.": "The image could not be loaded. You can open the original file."
+  "No se pudo cargar la imagen. Puedes abrir el archivo original.": "The image could not be loaded. You can open the original file.",
+  "Color": "Color",
+  "Elige un color": "Choose a color",
+  "Este color está agotado": "This color is sold out",
+  "Selecciona el color para ver las unidades disponibles.": "Select a color to see available stock.",
+  "El carrito se ha actualizado. Revisa las opciones, cantidades y precios antes de enviar.": "The cart has been updated. Review options, quantities and prices before submitting.",
+  "No quedan más unidades disponibles de esa opción.": "No more units are available for this option.",
+  "Hay opciones sin suficientes unidades. Reduce la cantidad o quita el artículo agotado.": "Some options have insufficient stock. Reduce the quantity or remove the sold-out item."
 }

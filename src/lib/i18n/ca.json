@@ -1813,5 +1813,12 @@
   "Abrir o descargar PDF": "Obrir o descarregar PDF",
   "Abrir imagen original": "Obrir imatge original",
   "Si no aparece el documento, pulsa «Abrir o descargar PDF».": "Si no apareix el document, prem «Obrir o descarregar PDF».",
-  "No se pudo cargar la imagen. Puedes abrir el archivo original.": "No s’ha pogut carregar la imatge. Pots obrir el fitxer original."
+  "No se pudo cargar la imagen. Puedes abrir el archivo original.": "No s’ha pogut carregar la imatge. Pots obrir el fitxer original.",
+  "Color": "Color",
+  "Elige un color": "Tria un color",
+  "Este color está agotado": "Aquest color està esgotat",
+  "Selecciona el color para ver las unidades disponibles.": "Selecciona el color per veure les unitats disponibles.",
+  "El carrito se ha actualizado. Revisa las opciones, cantidades y precios antes de enviar.": "El carret s’ha actualitzat. Revisa les opcions, quantitats i preus abans d’enviar.",
+  "No quedan más unidades disponibles de esa opción.": "No queden més unitats disponibles d’aquesta opció.",
+  "Hay opciones sin suficientes unidades. Reduce la cantidad o quita el artículo agotado.": "Hi ha opcions sense prou unitats. Redueix la quantitat o treu l’article esgotat."
 }

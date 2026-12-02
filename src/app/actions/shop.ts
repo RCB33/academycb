@@ -12,7 +12,7 @@ const OrderSchema = z.object({
     items: z.array(z.object({
         product_id: z.string().uuid(),
         quantity: z.number().int().min(1).max(20),
-        size: z.string().trim().max(20).optional()
+        size: z.string().trim().max(80).optional()
     })).min(1, "El carrito está vacío").max(20),
 })
 
@@ -49,7 +49,7 @@ export async function submitOrderJson(data: {
 
     } catch (error) {
         const message = typeof error === 'object' && error && 'message' in error ? String(error.message) : ''
-        const safe = /^(Stock insuficiente para |Talla no disponible|Producto no disponible|La solicitud de pedido ha cambiado)/.test(message) ? message : 'No se pudo confirmar el pedido. Reintenta con el mismo carrito para comprobar su estado.'
+        const safe = /^(Stock insuficiente para |Talla no disponible|Color no disponible|Opción no disponible|Producto no disponible|La solicitud de pedido ha cambiado)/.test(message) ? message : 'No se pudo confirmar el pedido. Reintenta con el mismo carrito para comprobar su estado.'
         return { success: false, error: safe }
     }
 }
@@ -58,6 +58,6 @@ export async function getCartAvailability(ids: string[]) {
     const parsed = z.array(z.string().uuid()).max(20).safeParse(ids)
     if (!parsed.success) return { success: false as const, products: [] }
     const supabase = await createClient()
-    const { data, error } = await supabase.from('store_products').select('id,price,stock_by_size').in('id', parsed.data).eq('is_active', true)
+    const { data, error } = await supabase.from('store_products').select('id,price,stock_by_size,variant_type').in('id', parsed.data).eq('is_active', true)
     return error ? { success: false as const, products: [] } : { success: true as const, products: data || [] }
 }
