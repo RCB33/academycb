@@ -17,7 +17,7 @@ const props = { childId: 'player', paymentId: 'december', cashOnly: true, single
 function render(extra = {}) { cursor = 0; return component.exports.CollectReceiptDialog({ ...props, ...extra }) }
 function nodes(node) { if (!node || typeof node !== 'object') return []; return [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] }
 function get(tree, predicate) { const match = nodes(tree).find(predicate); assert.ok(match, 'Expected UI control'); return match }
-const receipt = (id, child_id = 'player', type = 'academy') => ({ id, child_id, type, status: 'pending', remaining: 50, paid: 25, amount: 75, description: 'Diciembre', updated_at: '2026-12-02T00:00:00+00:00' })
+const receipt = (id, child_id = 'player', type = 'academy') => ({ id, child_id, childName:'Alumno de prueba', type, status: 'pending', remaining: 50, paid: 25, amount: 75, description: 'Diciembre', updated_at: '2026-12-02T00:00:00+00:00' })
 const nativeFormData = global.FormData
 ;(async () => {
   rows = [receipt('december'), receipt('january'), receipt('other-child', 'someone-else'), receipt('campus', 'player', 'campus')]
@@ -59,6 +59,60 @@ const nativeFormData = global.FormData
   states = []
   await get(render({singleReceipt:false}), n => n.type === 'button').props.onClick()
   tree = render({singleReceipt:false})
-  assert.ok(nodes(tree).some(n => n.props?.placeholder === 'Nombre del jugador o mensualidad'))
+  assert.ok(nodes(tree).some(n => n.props?.['aria-label'] === 'Conceptos pendientes del alumno'))
+  assert.equal(nodes(tree).some(n => n.props?.placeholder === 'Escribe su nombre'), false, 'Player profile already fixes the pupil')
+  // General Finance: pick one pupil before seeing their receipts.
+  const general = { singleReceipt:false, childId:undefined, paymentId:undefined, cashOnly:false }
+  const text = node => node == null || typeof node === 'boolean' ? '' : typeof node === 'string' || typeof node === 'number' ? String(node) : [node?.props?.children].flat(Infinity).map(text).join(' ')
+  const button = (tree, label) => get(tree, n => n.type === 'button' && text(n).includes(label))
+  const concept = (tree, label) => get(tree, n => n.type === 'label' && text(n).includes(label))
+  const checkbox = label => get(label, n => n.type === 'input' && n.props.type === 'checkbox')
+  states = []; calls = []
+  rows = [
+    {...receipt('december'), childName:'Álvaro Uno',concept_code:'monthly',covered_month:'2026-12'},
+    {...receipt('january'),childName:'Álvaro Uno',description:'Enero',concept_code:'monthly',covered_month:'2027-01',remaining:75,paid:0},
+    {...receipt('second','second'),childName:'Bea Dos',description:'Plan Plus',concept_code:'plus'},
+    {...receipt('zero'),childName:'Álvaro Uno',remaining:0},
+  ]
+  await get(render(general), n => n.type === 'button').props.onClick()
+  tree = render(general)
+  assert.ok(text(tree).includes('1. Elige al alumno'))
+  assert.ok(!text(tree).includes('Academia · diciembre'), 'Do not mix all pupils’ debts before selection')
+  assert.equal(nodes(tree).filter(n => n.type === 'input' && n.props.type === 'number').length, 0)
+  get(tree,n=>n.props?.placeholder==='Escribe su nombre').props.onChange({target:{value:'alvaro'}})
+  tree = render(general)
+  assert.ok(text(tree).includes('Álvaro Uno'))
+  assert.ok(!text(tree).includes('Bea Dos'), 'Search filters pupils, including accents')
+  button(tree,'Álvaro Uno').props.onClick()
+  tree = render(general)
+  assert.ok(text(tree).includes('Academia · diciembre de 2026'))
+  assert.ok(text(tree).includes('Academia · enero de 2027'))
+  assert.ok(!text(tree).includes('Plan Plus'))
+  checkbox(concept(tree,'diciembre de 2026')).props.onChange({target:{checked:true}})
+  tree = render(general)
+  checkbox(concept(tree,'enero de 2027')).props.onChange({target:{checked:true}})
+  tree = render(general)
+  assert.ok(text(tree).includes('125,00'), 'Total automatically adds selected balances')
+  get(tree,n=>n.type==='input'&&n.props.type==='number'&&n.props.value==='50').props.onChange({target:{value:'20'}})
+  tree = render(general)
+  assert.ok(text(tree).includes('95,00'), 'Partial amount automatically changes total')
+  await get(tree,n=>n.type==='form').props.onSubmit({preventDefault(){},currentTarget:{}})
+  assert.deepEqual(calls[0].lines.map(line=>[line.id,line.amount]),[['december',20],['january',75]])
+  assert.equal(calls[0].total,95)
+  // Reopen; switching pupil clears selection, adding a sibling is deliberate.
+  await get(render(general),n=>n.type==='button').props.onClick()
+  button(render(general),'Álvaro Uno').props.onClick()
+  checkbox(concept(render(general),'diciembre de 2026')).props.onChange({target:{checked:true}})
+  button(render(general),'Cambiar alumno').props.onClick()
+  button(render(general),'Bea Dos').props.onClick()
+  assert.equal(nodes(render(general)).filter(n=>n.type==='input'&&n.props.type==='number').length,0)
+  checkbox(concept(render(general),'Plan Plus')).props.onChange({target:{checked:true}})
+  button(render(general),'Añadir hermano').props.onClick()
+  button(render(general),'Álvaro Uno').props.onClick()
+  checkbox(concept(render(general),'diciembre de 2026')).props.onChange({target:{checked:true}})
+  tree=render(general)
+  assert.equal(nodes(tree).filter(n=>n.type==='input'&&n.props.type==='number').length,2)
+  assert.ok(text(tree).includes('100,00'))
+  console.log('PASS: pupil-first Finance flow, accent-insensitive search, precise month labels, no mixed pupils, automatic totals, partial payments, safe pupil switching and explicit sibling split. Mocked actions; no writes.')
   console.log('PASS: selected month/player only, remaining balance, explicit date, cash-only, partial amount synchronisation, stable retries, refresh, stale receipt guard, existing multi-receipt mode. Mocked actions; no writes.')
 })().catch(error => { console.error(error); process.exitCode = 1 }).finally(() => { global.FormData = nativeFormData })

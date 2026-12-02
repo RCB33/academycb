@@ -1,3 +1,10 @@
+## Registro de pago: alumno primero, conceptos después — 2 diciembre 2026
+
+- El diálogo general deja de mezclar todos los recibos en un desplegable. Primero se busca y selecciona un alumno; después aparecen solo sus meses/conceptos pendientes, con saldo, abono previo y vencimiento. Mensualidades muestran mes/año a partir de `covered_month`; matrícula y Plus se identifican por concepto. Una ficha o un recibo concreto conserva la selección del alumno.
+- Casillas para elegir uno o varios conceptos, importes parciales editables y total calculado automáticamente. Cambiar de alumno vacía expresamente la selección. Repartir un solo cobro entre hermanos sigue disponible como opción avanzada explícita; se conserva la comprobación de tutor compartido del servidor.
+- Mismo RPC de abonos, autorización, versión de recibos, idempotencia y protección frente a Stripe. La consulta añade solo los campos existentes `concept_code` y `covered_month`; no hay migración ni cambios en pagos reales, Stripe o correos.
+- Verificación: prueba de consulta de solo lectura y pruebas aisladas de alumno seleccionado, búsqueda sin tildes, meses precisos, aislamiento de recibos, total automático, pagos parciales, cambio de alumno, reparto explícito y regresiones del diálogo mensual/cobros; TypeScript, lint del diálogo y compilación de producción correctos. Navegador desactivado en Work: no se afirma comprobación visual interactiva.
+
 ## Registrar efectivo por mes desde la ficha — 2 diciembre 2026
 
 - El calendario de cuotas aparece también al principio de la pestaña Pagos. Cada mensualidad pendiente o parcial tiene «Registrar pago de [mes]», con recibo/jugador fijados y saldo restante precargado. En móvil se presenta una tarjeta por fila. Conserva estados pagado, parcial, pendiente, bonificado y sin cuota creada.

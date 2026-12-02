@@ -544,7 +544,7 @@ export async function setPaymentStatus(paymentId: string, statusInput: 'paid' | 
 export async function getReceiptsToCollect() {
     const { supabase } = await requireFinanceAccess()
     const { data, error } = await supabase.from('payments')
-        .select('id, child_id, description, type, amount, due_date, updated_at, status, child:children(full_name), manual_receipt_allocations(amount,paid_date,method,voided_at)')
+        .select('id, child_id, description, type, concept_code, covered_month, amount, due_date, updated_at, status, child:children(full_name), manual_receipt_allocations(amount,paid_date,method,voided_at)')
         .in('status', ['pending', 'failed']).is('stripe_payment_intent_id', null).is('stripe_invoice_id', null)
         .order('due_date', { ascending: true })
     if (error) throw new Error('No se pudieron cargar los recibos')
