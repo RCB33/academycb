@@ -40,7 +40,7 @@ export async function getExportPlayers(db: SupabaseClient): Promise<ExportPlayer
 
 export async function getExportRequests(db: SupabaseClient): Promise<ExportRequest[]> {
   const [requests, events] = await Promise.all([
-    adminReadAll((f, t) => db.from('enrollment_requests').select('id,service,activity_name,child_name,birth_date,guardian_name,email,phone,status,created_at,consent_source,linked_child_id,accepted_child_id').order('id').range(f, t)),
+    adminReadAll((f, t) => db.from('enrollment_requests').select('id,service,activity_name,child_name,birth_date,guardian_name,email,phone,status,created_at,consent_source,linked_child_id,accepted_child_id,campus_club:campus_details->>team,tournament_club:tournament_details->>club').order('id').range(f, t)),
     adminReadAll((f, t) => db.from('event_registrations').select('id,child_id,campaign,details,tournaments,status,created_at').order('id').range(f, t)),
   ])
   const states: Record<string, string> = { new: 'Pendiente', contacted: 'Contactada', interested: 'Interesada', enrolled: 'Inscripción aceptada', lost: 'Descartada' }
@@ -48,15 +48,15 @@ export async function getExportRequests(db: SupabaseClient): Promise<ExportReque
   const text = (value: unknown) => typeof value === 'string' ? value : ''
   return [
     ...requests.data.map(r => ({
-      id: r.id, source: 'Formulario de inscripción', recordedOrigin: r.consent_source || 'No registrado',
+      id: r.id, source: 'Formulario de inscripción', recordedOrigin: r.consent_source === 'public_enrollment' ? 'Inscripción en la web' : r.consent_source || 'No registrado',
       name: r.child_name, birthDate: r.birth_date, section: sections[r.service] || r.service,
       activity: r.activity_name || '', created: r.created_at, status: states[r.status] || r.status,
       childId: r.accepted_child_id || r.linked_child_id || null,
       linkType: r.accepted_child_id ? 'Vinculado al aceptar' : 'Ficha indicada en solicitud',
-      guardian: r.guardian_name, phone: r.phone || '', email: r.email || '', category: '', club: '',
+      guardian: r.guardian_name, phone: r.phone || '', email: r.email || '', category: '', club: text(r.service === 'campus' ? r.campus_club : r.tournament_club),
     })),
     ...events.data.map(r => ({
-      id: r.id, source: 'Formulario de torneos', recordedOrigin: r.campaign,
+      id: r.id, source: 'Formulario de torneos', recordedOrigin: r.campaign === 'christmas-2026' ? 'Torneos Navidad 2026–2027' : r.campaign,
       name: text(r.details?.child_name), birthDate: text(r.details?.birth_date) || null, section: 'Torneos',
       activity: (r.tournaments || []).map((id: string) => christmasTournaments.find(t => t.id === id)?.name || id).join(' · '),
       created: r.created_at, status: registrationStatuses[r.status] || r.status, childId: r.child_id,
