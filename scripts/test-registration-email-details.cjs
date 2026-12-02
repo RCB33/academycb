@@ -129,6 +129,9 @@ function load(file) {
   assert.match(result.message,/Domingo/)
   assert.match(result.message,/correo separado/)
   assert.match(result.message,/efectivo/);assert.doesNotMatch(result.message,/IBAN|transferencia/i)
+  rows.event_registrations = {status:'awaiting_payment',approved_amount:195,due_date:'2026-12-10',approved_tournaments:['231'],details:{child_name:'QA Event',offer_snapshot:{events:[{id:'231',name:'QA Cup',date:'2026-12-27'}]}}}
+  result=await details('event','qa-event','awaiting_payment')
+  assert.match(result.message,/195.00/);assert.match(result.message,/no necesita otra aprobación/);assert.doesNotMatch(result.message,/220.00/)
   rows.event_registrations = { status: 'paid' }
   assert.equal(await details('event', 'test-request', 'awaiting_payment'), null)
   console.log('PASS: personalized acceptance, partial/overdue balances, future installments excluded, card activation honest, stale notices guarded. No emails or network.')

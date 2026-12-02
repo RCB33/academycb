@@ -124,7 +124,7 @@ export async function registrationEmailDetails(source:string,id:string,kind:stri
     if(error||!r) throw new Error('Registration unavailable')
     if(r.status!=='awaiting_payment') return null
     const names=r.details.offer_snapshot?.events?.filter((t:{id:string})=>r.approved_tournaments?.includes(t.id)).map((t:{name:string;date:string})=>`${t.name} · ${t.date}`).join('\n')||'Torneos Academy'
-    return {welcome:true,subject:`${r.details.child_name}, tu solicitud de torneos está aceptada`,message:`¡Enhorabuena! Hemos validado la participación solicitada de ${r.details.child_name}.\n\n${names}\n\n${await transfer(Number(r.approved_amount),r.details.child_name)}\nPlazo: ${r.due_date}.\nTambién puedes adjuntar el justificante en https://www.academycostabrava.com/torneos/inscripcion\n\nTu inscripción quedará confirmada tras comprobar el ingreso. No repitas una transferencia ya realizada.${contact}`}
+    return {welcome:true,subject:`${r.details.child_name}, tu solicitud de torneos está aceptada`,message:`¡Enhorabuena! Hemos validado la participación solicitada de ${r.details.child_name}.\n\n${names}\n\n${await transfer(Number(r.approved_amount),r.details.child_name)}\nPlazo: ${r.due_date}.\nTambién puedes adjuntar el justificante en https://www.academycostabrava.com/torneos/inscripcion\n\nTu plaza ya está aceptada y no necesita otra aprobación. El pago se marcará como recibido cuando comprobemos el ingreso. No repitas una transferencia ya realizada.${contact}`}
   }
   return null
 }
