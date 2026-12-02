@@ -780,3 +780,9 @@ Las menciones a “pendiente” en las secciones siguientes reflejan su fecha, n
 - Tienda pública y portal familiar comparten el botón junto a la talla. Imagen en diálogo con ampliación; PDF bajo demanda con enlace alternativo para móviles. Traducciones ES/CA/EN. No se carga el documento hasta abrirlo.
 - Bucket público exclusivo para cuadros del catálogo; subida y metadatos solo para administradores, nombres inmutables aleatorios, MIME/tamaño limitados. El servidor rechaza enlaces ajenos al almacenamiento Academy. Se conserva el control de concurrencia del stock del editor.
 - Test de catálogo (validación, origen, acceso y render) y build correctos. Fixture SQL revertida: administración puede añadir/retirar guía, familia no puede editar/subir, retirar vínculo conserva archivo y existencias; digest de los 224 pagos `a6bd9b4ec5fdc2c3bd5f77bb0068f879` intacto. Ninguna guía real facilitada todavía; no se asigna un cuadro inventado a las prendas.
+
+
+## 02/12/2026 — Escudo de Academy en los recibos PDF
+
+- La cabecera del PDF incluye el escudo oficial, incrustado como imagen PNG para que se conserve al descargar, compartir o imprimir. El recurso local se incluye expresamente en el paquete de la ruta de Vercel; no depende de una URL externa.
+- Comprobado el PDF con datos ficticios mediante renderizado visual y la presencia del archivo en el trazado del servidor. Prueba existente de permisos de familias/administración, recibos de tienda y saldos parciales/anulados correcta; lint y build correctos. No se consultan ni modifican pagos reales. Los recibos ya descargados requieren descargarse de nuevo para incorporar la cabecera.

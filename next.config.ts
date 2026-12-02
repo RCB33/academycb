@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
     root: path.resolve('./'),
   },
   poweredByHeader: false,
+  outputFileTracingIncludes: {
+    '/api/payments/*/receipt': ['./public/logo-academy.png'],
+  },
   experimental: { serverActions: { bodySizeLimit: '4mb' } },
   images: {
     remotePatterns: [
