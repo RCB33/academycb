@@ -18,7 +18,7 @@ function load(file) {
  return m.exports
 }
 ;(async () => {
- const { reviewedAcademyQuote, academyRequestReviewSchema, retainedAcademyReviewInput } = load('src/lib/academy-request-review.ts')
+ const { reviewedAcademyQuote, academyRequestReviewSchema, retainedAcademyReviewInput, reviewedPaymentSchedule } = load('src/lib/academy-request-review.ts')
  const context = { fee_exempt: false, plus_recorded: false, request: { academy_details: { plan: { price: 75, enrollment_fee: 30, season_start: '2026-09-15', season_end: '2027-05-31' }, quote: { plus: 0 } } } }
  for (const [day, pct] of [[1, 100], [7, 100], [8, 75], [15, 75], [16, 50], [22, 50], [23, 25], [30, 25]]) {
   for (const fee of [false, true]) {
@@ -27,6 +27,13 @@ function load(file) {
   }
  }
  const q = reviewedAcademyQuote(context, '2026-12-01', false)
+ const paidMonths=[{month:'2026-12',paid_date:'2026-12-01'}]
+ const schedule=reviewedPaymentSchedule(q,'2026-12-01',paidMonths,'2026-12-02')
+ assert.equal(schedule.dueNow,0);assert.equal(schedule.paidTotal,75);assert.equal(schedule.future[0].due_date,'2027-01-01')
+ assert.equal(reviewedPaymentSchedule(q,'2026-12-01',[],'2026-12-02').dueNow,75)
+ const custom=reviewedAcademyQuote(context,'2026-12-01',false,false,60)
+ assert.equal(custom.first_month,60);assert.ok(custom.remaining.every(m=>m.amount===60))
+ assert.throws(()=>reviewedAcademyQuote(context,'2026-12-01',false,false,60.111))
  assert.equal(q.first_total, 75); assert.equal(q.remaining[0].due_date, '2027-01-01'); assert.equal(q.remaining.length, 5)
  context.request.academy_details.quote.plus = 50
  assert.equal(reviewedAcademyQuote(context, '2027-02-01', true).first_total, 155)
@@ -67,6 +74,12 @@ function load(file) {
  assert.equal(calls.at(-1).name, 'accept_reviewed_academy_request')
  assert.deepEqual(calls.at(-1).args, { request_uuid: id, start_date_input: review.startDate, charge_enrollment_input: false, revision_input: review.revision, charge_plus_input: true })
  assert.equal((await accept(id, {...review, chargePlus:false})).success, true); assert.equal(calls.at(-1).args.charge_plus_input,false); assert.equal(emailCount,2)
+ const financial={monthly_price:60,payment_choice:'monthly_card',price_reason:'Descuento acordado',paid_months:paidMonths,history_reviewed:true}
+ assert.equal((await accept(id,{...review,paymentReview:financial})).success,true)
+ assert.deepEqual(calls.at(-1).args.payment_review_input,financial)
+ assert.equal((await accept(id,{...review,paymentReview:{...financial,payment_choice:'transfer'}})).success,false)
+ assert.equal((await accept(id,{...review,paymentReview:{...financial,paid_months:[{month:'2026-12',paid_date:'2026-02-31'}]}})).success,false)
+ emailCount=2
  authorized = false; await assert.rejects(() => accept(id, review), /No autorizado/); await assert.rejects(() => refresh(id), /No autorizado/); assert.equal(emailCount, 2)
  console.log('PASS: review preview, proration boundaries, month move, fee/Plus exemptions, server requires review/admin, stale review refresh retains edits and exemptions, closed and unauthorized reviews blocked; refresh and failed approval send no mail. Mocks only.')
 })().catch(e => { console.error(e); process.exitCode = 1 })

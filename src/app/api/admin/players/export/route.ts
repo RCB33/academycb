@@ -5,7 +5,7 @@ import { playerWorkbook } from '@/lib/player-export'
 export const runtime = 'nodejs'
 const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   let session
   try { session = await requireAdmin() }
   catch { return Response.json({ error: 'Necesitas acceso de administración general para exportar jugadores.' }, { status: 403, headers }) }

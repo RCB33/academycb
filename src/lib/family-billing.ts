@@ -24,5 +24,5 @@ export async function familyBillingEmail(batchId:string) {
  const request=r as BillingRequest, {initial,initialCents}=billingParts(request)
  const message=`Pago familiar conjunto\n${initial.map(i=>`${billingItemLabel(i)}: ${euros(i.amount_cents)}`).join('\n')}\n\nTotal del primer pago familiar: ${euros(initialCents)}.\n${billingSummary(request)}`
  const available=request.state==='ready'&&new Date(request.expires_at).getTime()>Date.now()
- return {message:message+(available?'\nUn solo pago para los hijos incluidos. No utilices enlaces individuales anteriores.':'\nConsulta el estado en el portal; no repitas un pago ya autorizado.'),action:available?{label:'Pagar el total familiar y activar mensualidades',href:`https://www.academycostabrava.com/portal/pagos/solicitud/${batchId}`}:undefined}
+ return {message:message+(available?'\nUn solo pago para los hijos incluidos. No utilices enlaces individuales anteriores.':'\nConsulta el estado en el portal; no repitas un pago ya autorizado.'),action:available?{label:initial.length?'Pagar el total familiar y activar mensualidades':'Guardar tarjeta para las mensualidades familiares',href:`https://www.academycostabrava.com/portal/pagos/solicitud/${batchId}`}:undefined}
 }

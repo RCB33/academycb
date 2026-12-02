@@ -56,7 +56,7 @@ export async function prepareAcceptedSubscription(requestId:string,actorId:strin
     if(!details?.accepted?.membership_id||!childId) return {error:'Falta confirmar la plaza antes de preparar el pago.'}
     const saved=await db.rpc('create_enrollment_billing_request',{request_input:requestId,actor_input:actorId,guardian_input:guardianId,mode_input:mode})
     if(saved.error) return {error:'Plaza aceptada. Revisa las mensualidades y sus vencimientos desde Finanzas antes de enviar el enlace.'}
-    return {status:'ready',requestId,combined:true}
+    return saved.data ? {status:'ready',requestId,combined:true} : {status:'paid'}
   } catch {return {error:'Plaza aceptada. Falta configurar el cobro mensual.'}}
 }
 

@@ -52,6 +52,17 @@ function load(file) {
   assert.match(result.message,/Primer pago con tarjeta: 75.00/);assert.match(result.message,/no se cobrará de nuevo al empezar/);assert.match(result.message,/siguiente cobro mensual será el 2027-01-01/)
   a.accepted.plus=0;a.admin_review={plus_exemption_reason:'already_paid_confirmed_by_admin'}
   result=await details('enrollment','test-request','reviewed');assert.match(result.message,/Plus anual: 0.00 € \(ya pagado; no se cobra de nuevo\)/);assert.match(result.message,/Primer pago con tarjeta: 75.00/)
+  a.admin_review.payments={history_reviewed:true}
+  rows.payments[0].status='paid';rows.payments[0].method='cash'
+  rows.academy_memberships={history_review_required:true,history_reviewed_at:'2026-12-02'}
+  result=await details('enrollment','test-request','reviewed')
+  assert.match(result.message,/2026-12: 75.00 € en efectivo/)
+  assert.match(result.message,/Sin cargo inicial/)
+  assert.match(result.message,/Próximo cobro mensual: 2027-01-01/)
+  assert.equal(result.action.label,'Guardar tarjeta para las próximas mensualidades')
+  assert.doesNotMatch(result.message,/Primer pago con tarjeta: 75.00|Secretaría revisará/)
+  rows.payments[0].status='pending';rows.payments[0].method=null
+  rows.academy_memberships={history_review_required:false}
   delete a.admin_review
   a.start_date=original.start_date;a.quote=original.quote;a.accepted=original.accepted;rows.payments=original.payments
   // Cash: include only the chosen annual Plus, preserve partial payments and

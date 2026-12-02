@@ -63,9 +63,10 @@ export async function registrationEmailDetails(source:string,id:string,kind:stri
     let payment='',detail=selection
     let action:RegistrationEmailDetails['action']
     if(a?.accepted) {
-      const {data:receipts,error:paymentError}=await db.from('payments').select('amount,status,concept_code,covered_month,manual_receipt_allocations(*)').eq('ref_id',a.accepted.membership_id)
+      const {data:receipts,error:paymentError}=await db.from('payments').select('amount,status,concept_code,covered_month,method,paid_at,manual_receipt_allocations(*)').eq('ref_id',a.accepted.membership_id)
       if(paymentError) throw new Error('Payment unavailable')
-      const first=(receipts||[]).filter(p=>['pending','failed','overdue'].includes(p.status)&&(p.concept_code!=='monthly'||p.covered_month===a.start_date.slice(0,7)))
+      const reviewedCutoff=a.admin_review?.payments?[a.start_date.slice(0,7),new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Madrid'}).slice(0,7)].sort().at(-1):a.start_date.slice(0,7)
+      const first=(receipts||[]).filter(p=>['pending','failed','overdue'].includes(p.status)&&(p.concept_code!=='monthly'||p.covered_month<=reviewedCutoff))
       const due=first.reduce((n,p)=>n+receiptBalance(p).remaining,0)
       payment=due?(a.payment_choice==='cash'?academyCashInstructions(due,a.start_date):academyPayment(due)):'El primer pago no tiene importes pendientes.'
       const plusNote=Number(a.accepted.plus)===0 ? (a.admin_review?.plus_exemption_reason==='already_paid_confirmed_by_admin' ? ' (ya pagado; no se cobra de nuevo)' : a.admin_review?.plus_exemption_reason==='already_recorded' ? ' (ya registrado; no se añade de nuevo)' : '') : ''
@@ -80,7 +81,22 @@ export async function registrationEmailDetails(source:string,id:string,kind:stri
         if(a.onboarding?.billing==='ready'&&a.onboarding.billing_request_id) action={label:'Activar pago mensual con tarjeta',href:`https://www.academycostabrava.com/portal/pagos/solicitud/${a.onboarding.billing_request_id}`} 
         payment+=a.onboarding?.billing==='ready'&&a.onboarding.billing_request_id?`\n\nActiva tu suscripción mensual con tarjeta y olvídate de gestionar cada mensualidad:\nhttps://www.academycostabrava.com/portal/pagos/solicitud/${a.onboarding.billing_request_id}\nEl primer vencimiento será el indicado en el enlace; la suscripción terminará al acabar la temporada.`:'\n\nHas solicitado mensualidades con tarjeta. Academy te enviará el enlace de autorización cuando esté disponible. Todavía no hay ningún cobro automático activado.'
       }
-      if(a.family_batch_id&&a.payment_choice==='monthly_card') { const family=await familyBillingEmail(a.family_batch_id);payment=family.message;action=family.action }
+      if(a.admin_review?.payments) {
+        const paid=(receipts||[]).filter(p=>p.status==='paid'&&p.concept_code==='monthly')
+        const future=(receipts||[]).filter(p=>['pending','failed'].includes(p.status)&&p.concept_code==='monthly'&&p.covered_month>reviewedCutoff).sort((x,y)=>x.covered_month.localeCompare(y.covered_month))
+        const paidText=paid.length?`Meses ya abonados: ${paid.map(p=>`${p.covered_month}: ${Number(p.amount).toFixed(2)} €${['cash','efectivo'].includes(p.method)?' en efectivo':''}`).join(' · ')}. No se volverán a cobrar.\n`:''
+        if(a.payment_choice==='cash') payment=paidText+(due?academyCashInstructions(due,a.start_date):'No hay cuotas actuales pendientes.')
+        else {
+          payment=paidText+(due?`Pendiente al completar Stripe: ${due.toFixed(2)} €. Solo se incluyen los conceptos pendientes; quedan fuera los meses ya abonados.`:'Sin cargo inicial. Los meses ya abonados quedan fuera de Stripe.')
+          if(future.length) payment+=`\nPróximo cobro mensual: ${future[0].covered_month}-01 · ${Number(future[0].amount).toFixed(2)} €. Después, cada día 1 hasta ${a.quote.season_end}, sin renovar la temporada automáticamente.`
+          if(a.onboarding?.billing==='ready'&&a.onboarding.billing_request_id) {
+            action={label:due?'Revisar pendientes y activar tarjeta':'Guardar tarjeta para las próximas mensualidades',href:`https://www.academycostabrava.com/portal/pagos/solicitud/${a.onboarding.billing_request_id}`}
+            payment+=`\nLa familia debe confirmar la autorización en Stripe para activar los próximos cobros.\n${action.href}`
+          } else if(a.onboarding?.billing==='paid'||(!due&&!future.length)) {action=undefined;payment+='\nTodas las cuotas están abonadas; no se crea una suscripción.'}
+          else {action=undefined;payment+='\nLa tarjeta todavía no está activada. Contacta con Academy para revisar el enlace.'}
+        }
+      }
+      if(a.family_batch_id&&a.payment_choice==='monthly_card'&&a.onboarding?.billing!=='paid') { const family=await familyBillingEmail(a.family_batch_id);payment=family.message;action=family.action }
       const {data:membership,error:historyError}=await db.from('academy_memberships').select('history_review_required,history_reviewed_at').eq('id',a.accepted.membership_id).single()
       if(historyError||!membership)throw new Error('Payment history review unavailable')
       if(membership.history_review_required&&!membership.history_reviewed_at) {payment=historyReviewMessage;action=undefined}

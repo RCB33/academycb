@@ -1,0 +1,19 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup}=require('react-dom/server')
+let index=0,overrides={}
+function load(file){const m={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText)(m,m.exports,n=>{
+ if(n==='react')return {...React,useState:init=>React.useState(Object.hasOwn(overrides,index)?overrides[index++]:((index++),init))}
+ if(n==='next/link')return {__esModule:true,default:({children,...p})=>React.createElement('a',p,children)}
+ if(n.startsWith('@/app/actions/'))return new Proxy({},{get:()=>()=>{throw Error('Rendering must never accept or send email')}})
+ if(n.startsWith('@/'))return load(path.resolve('src',n.slice(2))+'.ts')
+ return require(n)
+});return m.exports}
+const {AcademyRequestReview}=load('src/components/management/academy-request-review.tsx')
+const context={revision:'a'.repeat(32),child_id:null,fee_exempt:false,plus_recorded:false,request:{id:'qa',child_name:'QA',guardian_name:'QA',email:'qa@example.invalid',phone:'000',status:'new',notes:null,academy_details:{start_date:'2026-12-01',payment_choice:'monthly_card',plan:{name:'Academia',price:75,enrollment_fee:30,season_start:'2026-09-15',season_end:'2027-05-31'},groups:[],quote:{plus:50}}}}
+function render(values={}){index=0;overrides=values;return renderToStaticMarkup(React.createElement(AcademyRequestReview,{context}))}
+const initial=render();assert.match(initial,/Cuota mensual acordada/);assert.match(initial,/Forma de pago de las cuotas pendientes/);assert.match(initial,/Mensualidades ya pagadas en efectivo/);assert.match(initial,/<button[^>]*disabled=""[^>]*>Aceptar plaza/)
+const checked={4:false,5:false,9:[{month:'2026-12',paid_date:'2026-12-01'}],10:true}
+const paid=render(checked);assert.match(paid,/Pagado en efectivo/);assert.match(paid,/Sin cargo ahora/);assert.match(paid,/1 de enero de 2027/);assert.doesNotMatch(paid,/<button[^>]*disabled=""[^>]*>Aceptar plaza/);assert.doesNotMatch(paid,/Revisión de pagos anteriores obligatoria/)
+const missingDate=render({...checked,9:[{month:'2026-12',paid_date:''}]});assert.match(missingDate,/<button[^>]*disabled=""[^>]*>Aceptar plaza/)
+const newPrice=render({...checked,6:'60',8:'Descuento acordado'});assert.match(newPrice,/60,00/)
+const missingReason=render({...checked,6:'60'});assert.match(missingReason,/<button[^>]*disabled=""[^>]*>Aceptar plaza/)
+console.log('PASS review UI: prices/payment method, cash month/date, January start, no initial charge, explicit confirmation and disabled acceptance for incomplete review. SSR only.')

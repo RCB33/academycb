@@ -75,7 +75,7 @@ export async function convertEnrollmentRequest(id: string, review?: AcademyReque
     const parsedReview = academyRequestReviewSchema.safeParse(review)
     if (structuredAcademy && !parsedReview.success) return { success: false, error: 'Revisa la matrícula, el Plus y la fecha de incorporación antes de aceptar la plaza.' }
     const { data: childId, error } = structuredAcademy && parsedReview.success
-        ? await supabase.rpc('accept_reviewed_academy_request', { request_uuid: parsedId.data, start_date_input: parsedReview.data.startDate, charge_enrollment_input: parsedReview.data.chargeEnrollment, revision_input: parsedReview.data.revision, charge_plus_input: parsedReview.data.chargePlus })
+        ? await supabase.rpc('accept_reviewed_academy_request', { request_uuid: parsedId.data, start_date_input: parsedReview.data.startDate, charge_enrollment_input: parsedReview.data.chargeEnrollment, revision_input: parsedReview.data.revision, charge_plus_input: parsedReview.data.chargePlus, ...(parsedReview.data.paymentReview ? {payment_review_input:parsedReview.data.paymentReview} : {}) })
         : await supabase.rpc('convert_enrollment_request', { request_uuid: parsedId.data })
     if (error) return { success: false, error: error.message, reviewStale: error.message === 'La solicitud o la ficha ha cambiado. Recarga la revisión antes de aceptar' }
     let notice = ''
