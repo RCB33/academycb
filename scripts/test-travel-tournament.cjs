@@ -55,7 +55,7 @@ function load(file) {
     assert.equal((await actions.submitTravelTournament(input)).success, false); assert.equal(delivered.length, 0); failure = false
     admin = false; calls = []
     assert.equal((await actions.acceptTravelTournament(input.request_id, { version: offer.version, total: 102500, plan: 'monthly' })).success, false); assert.equal(calls.length, 0); admin = true
-    rows.enrollment_requests = { email: user.email, tournament_details: { ...snapshot, accepted: { player_id: 'fixture' } } }; calls = []
+    rows.enrollment_requests = { email: user.email, tournament_details: { ...snapshot, accepted: { player_id: 'fixture', payment_id:'qa-receipt' } } }; calls = []
     assert.equal((await actions.acceptTravelTournament(input.request_id, { version: offer.version, total: 102500, plan: 'monthly' })).success, true)
     assert.equal(calls[0].name, 'accept_travel_tournament_request'); assert.equal(calls[0].args.expected_total, 102500)
     const email = load('src/lib/registration-email-details.ts').registrationEmailDetails
@@ -63,9 +63,10 @@ function load(file) {
     result = await email('enrollment', 'fixture', 'received')
     assert.match(result.subject, /Donosti/); assert.match(result.message, /150,00/); assert.match(result.message, /125,00/); assert.match(result.message, /Todavía no hagas ninguna transferencia/)
     assert.equal(result.welcome, undefined); assert.doesNotMatch(result.message, /Stripe|IBAN|tarjeta/)
-    rows.enrollment_requests.status = 'enrolled'; rows.enrollment_requests.tournament_details = { ...snapshot, accepted: { player_id: 'fixture' }, onboarding: { access: 'existing' } }
+    rows.enrollment_requests.status = 'enrolled'; rows.enrollment_requests.tournament_details = { ...snapshot, accepted: { player_id: 'fixture', payment_id:'qa-receipt' }, onboarding: { access: 'existing' } }
+    rows.payments={amount:1025,status:'pending'};rows.event_campaign_settings={bank_holder:'QA Academy',iban:'MOCK-ONLY'}
     result = await email('enrollment', 'fixture', 'reviewed')
-    assert.equal(result.welcome, true); assert.match(result.message, /exclusivamente por transferencia/); assert.match(result.message, /No hay cargos automáticos/); assert.doesNotMatch(result.message, /Stripe|IBAN|tarjeta/)
-    assert.match(result.message, /Aceptar la plaza no acredita ningún ingreso/)
+    assert.equal(result.welcome, true); assert.match(result.message, /exclusivamente por transferencia/); assert.match(result.message, /No hay cargos automáticos/); assert.doesNotMatch(result.message, /Stripe|tarjeta/);assert.match(result.message,/IBAN: MOCK-ONLY/);assert.match(result.message,/1025.00/);assert.match(result.message,/no todo de una vez/)
+    assert.match(result.message, /registrará los pagos después de comprobarlos en el banco/)
     console.log('PASS: travel form validation, verified identity, own-player data, stale quote, failure handling, admin review and transfer email templates')
 })().catch(error => { console.error(error); process.exitCode = 1 })

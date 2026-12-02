@@ -3,10 +3,10 @@ export type EnrollmentPayment = 'monthly_card' | 'cash' | 'transfer'
 export const paymentServices: PaymentService[] = ['academy', 'campus', 'tournament']
 export const paymentServiceLabels = { academy: 'Academia', campus: 'Campus', tournament: 'Torneos' }
 export const allowedEnrollmentPayments: Record<PaymentService, readonly EnrollmentPayment[]> = {
-    academy: ['monthly_card', 'cash'], campus: ['transfer', 'cash'], tournament: ['transfer'],
+    academy: ['monthly_card', 'cash'], campus: ['transfer'], tournament: ['transfer'],
 }
 export const academyPaymentMessage = 'Para Academia solo se acepta efectivo o tarjeta con Stripe.'
-export const campusPaymentMessage = 'Para Campus solo se acepta transferencia bancaria o efectivo.'
+export const campusPaymentMessage = 'Para Campus solo se acepta transferencia bancaria.'
 export const tournamentPaymentMessage = 'Para Torneos solo se acepta transferencia bancaria.'
 export const paymentMessages = { academy: academyPaymentMessage, campus: campusPaymentMessage, tournament: tournamentPaymentMessage }
 export function isAllowedEnrollmentPayment(service: PaymentService, value: unknown): value is EnrollmentPayment {
@@ -25,12 +25,13 @@ export function requestedPaymentChoices(request: PaymentRequest): Partial<Record
     if (request.service === 'academy' && stored && typeof stored === 'object') {
         for (const service of paymentServices) {
             const choice = (stored as Record<string, unknown>)[service]
-            if (isAllowedEnrollmentPayment(service, choice)) result[service] = choice
+            if (isAllowedEnrollmentPayment(service, choice) || (service === 'campus' && choice === 'cash')) result[service] = choice
         }
     }
     const primary = request.service
     const choice = primary === 'academy' ? request.academy_details?.payment_choice : request.campus_details?.payment_choice
-    if ((primary === 'academy' || primary === 'campus') && isAllowedEnrollmentPayment(primary, choice)) result[primary] = choice
+    // Preserve historical Campus cash agreements when reading existing requests.
+    if ((primary === 'academy' || primary === 'campus') && (isAllowedEnrollmentPayment(primary, choice) || (primary === 'campus' && choice === 'cash'))) result[primary] = choice
     if (primary === 'tournament') result.tournament = 'transfer'
     return result
 }

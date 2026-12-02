@@ -132,6 +132,17 @@ function load(file) {
   rows.event_registrations = {status:'awaiting_payment',approved_amount:195,due_date:'2026-12-10',approved_tournaments:['231'],details:{child_name:'QA Event',offer_snapshot:{events:[{id:'231',name:'QA Cup',date:'2026-12-27'}]}}}
   result=await details('event','qa-event','awaiting_payment')
   assert.match(result.message,/195.00/);assert.match(result.message,/no necesita otra aprobación/);assert.doesNotMatch(result.message,/220.00/)
+  const travel={version:'travel-2027-v1',offer_version:'a'.repeat(64),tournament:{id:'11111111-1111-4111-8111-111111111111',title:'QA Travel Cup',start_date:'2027-07-05',end_date:'2027-07-11',accommodation:'QA Hotel',flight_excluded:false},payment_choice:'transfer',plan_choice:'two',installments_cents:[10000,10000],total_cents:20000,club:'QA Club',position:'field',image_consent:true,accepted:{payment_id:'qa-receipt'}}
+  rows.enrollment_requests={service:'tournament',child_name:'QA Travel',activity_name:'QA Travel Cup',status:'enrolled',tournament_details:travel}
+  rows.payments={amount:200,status:'pending',manual_receipt_allocations:[{amount:50,voided_at:null}]}
+  result=await details('enrollment','qa-travel','reviewed')
+  assert.match(result.message,/Saldo pendiente total del torneo: 150.00/);assert.match(result.message,/IBAN: MOCK-ONLY/);assert.match(result.message,/Titular: Academy/);assert.match(result.message,/Concepto: QA Travel/);assert.match(result.message,/wa.me\/34691179600/)
+  assert.match(result.message,/no todo de una vez/);assert.doesNotMatch(result.message,/Espera esas instrucciones|Stripe|tarjeta|efectivo/)
+  const received=await details('enrollment','qa-travel','received');assert.doesNotMatch(received.message,/MOCK-ONLY/)
+  rows.payments={amount:200,status:'paid'};result=await details('enrollment','qa-travel','reviewed');assert.match(result.message,/No consta un pago pendiente/);assert.doesNotMatch(result.message,/IBAN/)
+  rows.payments={amount:200,status:'pending'};travel.plan_choice='monthly';travel.installments_cents=[5000,5000,5000,5000]
+  result=await details('enrollment','qa-travel','reviewed');assert.match(result.message,/200.00/);assert.match(result.message,/Mensualidades/);assert.match(result.message,/IBAN: MOCK-ONLY/)
+  rows.event_campaign_settings.bank_holder='';await assert.rejects(()=>details('enrollment','qa-travel','reviewed'),/Payment instructions unavailable/);rows.event_campaign_settings.bank_holder='Academy'
   rows.event_registrations = { status: 'paid' }
   assert.equal(await details('event', 'test-request', 'awaiting_payment'), null)
   console.log('PASS: personalized acceptance, partial/overdue balances, future installments excluded, card activation honest, stale notices guarded. No emails or network.')

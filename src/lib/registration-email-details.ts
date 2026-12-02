@@ -17,10 +17,10 @@ export type RegistrationEmailDetails={welcome?:boolean;familyAccess?:string;subj
 export async function registrationEmailDetails(source:string,id:string,kind:string):Promise<RegistrationEmailDetails|null> {
   const db=createAdminClient()
   const contact='\n\nAcademy Costa Brava · costabravaacademy@gmail.com\nWhatsApp: https://wa.me/34691179600'
-  const transfer=async(amount:number,name:string)=>{
+  const transfer=async(amount:number,name:string,label='Importe pendiente')=>{
     const {data,error}=await db.from('event_campaign_settings').select('bank_holder,iban').eq('id','christmas-2026').single()
-    if(error||!data?.iban) throw new Error('Payment instructions unavailable')
-    return `Importe pendiente: ${amount.toFixed(2)} €\nTransferencia bancaria\n${data.bank_holder?'Titular: '+data.bank_holder+'\n':''}IBAN: ${data.iban}\nConcepto: ${name} · ${id.slice(0,8).toUpperCase()}\nDespués de realizar la transferencia, envía el justificante a https://wa.me/34691179600 indicando el nombre del jugador. Comprobaremos el ingreso; una captura no equivale a un pago recibido.`
+    if(error||!data?.iban||!data?.bank_holder?.trim()) throw new Error('Payment instructions unavailable')
+    return `${label}: ${amount.toFixed(2)} €\nTransferencia bancaria\n${data.bank_holder?'Titular: '+data.bank_holder+'\n':''}IBAN: ${data.iban}\nConcepto: ${name} · ${id.slice(0,8).toUpperCase()}\nDespués de realizar la transferencia, envía el justificante a https://wa.me/34691179600 indicando el nombre del jugador. Comprobaremos el ingreso; una captura no equivale a un pago recibido.`
   }
   const academyPayment=(amount:number)=>`Importe inicial pendiente: ${amount.toFixed(2)} €.\nAcademia ofrece dos opciones: suscripción mensual con tarjeta mediante Stripe o pago en efectivo.\n¿Prefieres efectivo? Contacta por WhatsApp: https://wa.me/34691179600 para acordar la entrega. La primera cuota parcial, matrícula y extras se gestionan en efectivo por separado. Si ya tienes una suscripción activa, contacta antes de entregar efectivo para evitar pagos duplicados.`
   if(source==='membership'&&kind==='reviewed') {
@@ -42,10 +42,16 @@ export async function registrationEmailDetails(source:string,id:string,kind:stri
     if(r.service==='tournament' && r.tournament_details) {
       const d=travelTournamentDetailsSchema.parse(r.tournament_details)
       const summary=travelTournamentSummary(d)
-      if(kind==='received') return {subject:`${r.child_name}, solicitud recibida para ${d.tournament.title}`,message:`Hemos recibido la solicitud de ${r.child_name}.\n\n${summary}\n\nLa administradora revisará la edad, el equipo y la disponibilidad y se pondrá en contacto contigo. Recibirás la aceptación por correo. Este mensaje no confirma la plaza. Todavía no hagas ninguna transferencia.${contact}`}
+      if(kind==='received') return {subject:`${r.child_name}, solicitud recibida para ${d.tournament.title}`,message:`Hemos recibido la solicitud de ${r.child_name}.\n\n${summary}\n\nEl responsable de Torneos revisará la edad, el equipo y la disponibilidad y se pondrá en contacto contigo. Recibirás la aceptación por correo. Este mensaje no confirma la plaza. Todavía no hagas ninguna transferencia.${contact}`}
       if(kind!=='reviewed'||r.status!=='enrolled'||!r.tournament_details.accepted) return null
       const access=r.tournament_details.onboarding?.access||'pending'
-      return {welcome:true,familyAccess:access,subject:`¡Enhorabuena, ${r.child_name}! Plaza aceptada en ${d.tournament.title}`,message:`¡Bienvenidos a Academy Costa Brava! La plaza de ${r.child_name} en ${d.tournament.title} está aceptada.\n\n${summary}\n\nEl pago se realiza exclusivamente por transferencia bancaria. La administradora se pondrá en contacto contigo para confirmar los vencimientos y los datos bancarios. Espera esas instrucciones antes de transferir. No hay cargos automáticos.\n\n${familyAccessMessage(access)}\n\nAceptar la plaza no acredita ningún ingreso. Academy registrará los pagos después de comprobarlos en el banco.${contact}`}
+      const paymentId=r.tournament_details.accepted.payment_id
+      if(!paymentId) throw new Error('Tournament payment unavailable')
+      const {data:receipt,error:paymentError}=await db.from('payments').select('amount,status,manual_receipt_allocations(*)').eq('id',paymentId).single()
+      if(paymentError||!receipt) throw new Error('Tournament payment unavailable')
+      const due=receiptBalance(receipt).remaining
+      const payment=due?`El pago se realiza exclusivamente por transferencia bancaria.\n${await transfer(due,r.child_name,'Saldo pendiente total del torneo')}\nEste saldo se abona en las cuotas del plan elegido, no todo de una vez. Utiliza estos datos bancarios para cada transferencia e indica el nombre del jugador y la referencia. Las fechas de las cuotas se coordinan con el responsable de Torneos. No hay cargos automáticos. No repitas una transferencia que ya hayas realizado.`:'No consta un pago pendiente para esta inscripción. No repitas transferencias ya realizadas.'
+      return {welcome:true,familyAccess:access,subject:`¡Enhorabuena, ${r.child_name}! Plaza aceptada en ${d.tournament.title}`,message:`¡Bienvenidos a Academy Costa Brava! La plaza de ${r.child_name} en ${d.tournament.title} está aceptada.\n\n${summary}\n\n${payment}\n\n${familyAccessMessage(access)}\n\nTu plaza ya está aceptada. Academy registrará los pagos después de comprobarlos en el banco.${contact}`}
     }
     const a=r.academy_details
     const methods = paymentChoicesText(requestedPaymentChoices(r))

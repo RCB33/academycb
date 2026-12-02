@@ -5,12 +5,12 @@ import { allowedEnrollmentPayments, enrollmentPaymentLabel, isAllowedEnrollmentP
 
 export function EnrollmentPaymentChoice({ prefix, service = 'academy', recurringAvailable = false }: { prefix: string; service?: PaymentService; recurringAvailable?: boolean }) {
     const translate = useT()
-    const [choice, setChoice] = useDraftState<string>(`${prefix}${service}:payment:v2`, service === 'tournament' ? 'transfer' : '', value => value === '' || isAllowedEnrollmentPayment(service, value))
+    const [choice, setChoice] = useDraftState<string>(`${prefix}${service}:payment:v2`, service !== 'academy' ? 'transfer' : '', value => value === '' || isAllowedEnrollmentPayment(service, value))
     return <div className="space-y-3">
         <label className="block text-sm font-bold" htmlFor={`${prefix}payment_choice`}>
             {translate(`Forma de pago · ${paymentServiceLabels[service]}`)}
             <select id={`${prefix}payment_choice`} required name={`${prefix}payment_choice`} value={choice} onChange={event => setChoice(event.target.value)} className="mt-2 block min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
-                {service !== 'tournament' && <option value="">{translate('Elige la forma de pago')}</option>}
+                {service === 'academy' && <option value="">{translate('Elige la forma de pago')}</option>}
                 {allowedEnrollmentPayments[service].map(method => <option key={method} value={method}>{translate(enrollmentPaymentLabel(method))}</option>)}
             </select>
         </label>

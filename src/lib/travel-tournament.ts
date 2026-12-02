@@ -38,5 +38,5 @@ export function travelTournamentSummary(value: TravelTournamentDetails) {
     const money = (cents: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(cents / 100)
     const first = d.installments_cents[0], last = d.installments_cents[d.installments_cents.length - 1]
     const schedule = first === last ? `${d.installments_cents.length} × ${money(first)}` : `${d.installments_cents.length - 1} × ${money(first)} + última cuota de ${money(last)}`
-    return `${d.tournament.title} · ${d.tournament.start_date} – ${d.tournament.end_date}\nAlojamiento: ${d.tournament.accommodation}\n${d.plan_choice === 'monthly' ? 'Mensualidades' : 'Dos pagos'}: ${schedule}\nTotal: ${money(d.total_cents)}${d.tournament.flight_excluded ? ' + vuelo (no incluido)' : ''}\nForma de pago: transferencia bancaria. Administración acordará los vencimientos contigo.`
+    return `${d.tournament.title} · ${d.tournament.start_date} – ${d.tournament.end_date}\nAlojamiento: ${d.tournament.accommodation}\n${d.plan_choice === 'monthly' ? 'Mensualidades' : 'Dos pagos'}: ${schedule}\nTotal: ${money(d.total_cents)}${d.tournament.flight_excluded ? ' + vuelo (no incluido)' : ''}\nForma de pago: transferencia bancaria. El responsable de Torneos acordará los vencimientos contigo.`
 }
