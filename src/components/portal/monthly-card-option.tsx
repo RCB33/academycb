@@ -9,7 +9,7 @@ export function monthlyCardRequests(requests: BillingRequest[], mode: 'test' | '
         && request.kind === 'subscription'
         && ['ready', 'processing', 'active', 'cancelling'].includes(request.state)
         && request.billing_request_items.every(item => item.snapshot.type === 'academy')
-        && (billingParts(request).recurring.length > 0 || request.source === 'parent_monthly'))
+        && (billingParts(request).recurring.length > 0 || request.source === 'admin_monthly' || request.source === 'parent_monthly'))
 }
 
 export function MonthlyCardOption({ requests, mode, enabled, now, legacyInProgress = false, viewOnly = false, locale = 'es', selfService }: {
@@ -42,7 +42,7 @@ export function MonthlyCardOption({ requests, mode, enabled, now, legacyInProgre
             const processing = request.state === 'processing'
             const cancelling = request.state === 'cancelling'
             const initial = billingParts(request).initial.length > 0
-            const label = active ? 'Ver mensualidades autorizadas' : processing ? 'Revisar autorización en curso' : cancelling ? 'Ver estado de la cancelación' : expired || !enabled ? 'Ver importes y fechas' : initial ? (billingParts(request).recurring.length ? 'Realizar primer pago y activar mensualidades' : 'Pagar la última mensualidad') : 'Añadir tarjeta y activar mensualidades'
+            const label = active ? 'Ver mensualidades autorizadas' : processing ? 'Revisar autorización en curso' : cancelling ? 'Ver estado de la cancelación' : expired || !enabled ? 'Ver importes y fechas' : initial ? (billingParts(request).recurring.length ? 'Realizar primer pago y activar mensualidades' : request.source==='admin_monthly'?'Pagar las cuotas seleccionadas':'Pagar la última mensualidad') : 'Añadir tarjeta y activar mensualidades'
             return <article key={request.id} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
                 <h3 className="font-bold text-navy">{request.title}</h3>
                 {active && <p className="flex items-center gap-2 text-sm font-semibold text-emerald-800"><ShieldCheck className="h-4 w-4 shrink-0" />{t('Tarjeta autorizada para estas mensualidades')}</p>}

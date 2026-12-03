@@ -1,6 +1,6 @@
 export type BillingItem = { payment_id: string; position: number; amount_cents: number; due_date: string; phase?: 'initial' | 'recurring'; snapshot: {type?:string; description?: string; covered_month?: string; child_id?: string; child_name?: string } }
 export type BillingRequest = {
- source?: 'admin' | 'parent_monthly';
+ source?: 'admin' | 'parent_monthly' | 'admin_monthly';
  id: string; child_id: string; guardian_id: string; kind: 'payment' | 'subscription'; mode: 'live' | 'test';
  title: string; state: string; total_cents: number; expires_at: string; created_at: string; email_status: string;
  billing_request_items: BillingItem[];
@@ -30,6 +30,11 @@ export function billingItemLabel(item: BillingItem) {
 }
 export function billingSummary(r: BillingRequest) {
  const {initial,initialCents}=billingParts(r),items=billingMonthly(r)
+ if(r.source==='admin_monthly') {
+  const immediate=initial.length ? `Pagas ${euros(initialCents)} al completar Stripe por las cuotas de ${initial.map(i=>i.snapshot.covered_month).join(' y ')}.` : 'Al completar Stripe solo guardas la tarjeta.'
+  const scheduled=items.length ? `Cobros automáticos de ${euros(items[0].amount_cents)} el ${items[0].due_date}${items.length>1?' y cada mes hasta el '+items.at(-1)!.due_date:''}.` : 'Este enlace es de pago único.'
+  return `${immediate} ${scheduled} Total incluido: ${euros(r.total_cents)}.`
+ }
  if(r.source==='parent_monthly') return `${initial.length ? `Paga ahora ${euros(initialCents)}: solo la cuota pendiente de este mes.` : 'Sin cargo ahora: no hay cuota pendiente de este mes incluida.'} ${items.length ? `Tu tarjeta quedará guardada en Stripe para los siguientes cobros automáticos: ${items.map(m=>`${m.due_date}: ${euros(m.amount_cents)}`).join(' · ')}. Los cobros terminan tras la última cuota, sin renovar la temporada automáticamente.` : 'Es la última cuota incluida; no se creará una suscripción posterior.'} Matrícula, Plan Plus y atrasos de meses anteriores quedan fuera. Los meses ya pagados no se vuelven a cobrar.`
  if(familyBilling(r) && !initial.length) return `Autoriza la tarjeta sin cargo ahora. Un único cobro por mes, con el desglose de cada jugador: ${items.map(m=>`${m.due_date}: ${euros(m.amount_cents)}`).join(' · ')}. Total de las mensualidades incluidas: ${euros(r.total_cents)}. Los cobros terminan tras la última cuota, sin renovación automática.`
  if(familyBilling(r)) return `Pago familiar: ${euros(initialCents)} al completar Stripe, con el desglose de cada jugador. ${items.length ? 'Después, un único cobro por mes: '+items.map(m=>`${m.due_date}: ${euros(m.amount_cents)}`).join(' · ')+'.' : 'Sin mensualidades posteriores.'} Matrícula, Plus y equipación se incluyen una sola vez cuando corresponden. Sin renovación automática.`

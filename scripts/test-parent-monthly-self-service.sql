@@ -47,6 +47,11 @@ insert into payments(id,child_id,ref_id,amount,type,status,concept_code,covered_
 create temp table test_ids(request_id uuid);
 grant all on all tables in schema public to service_role;
 grant all on test_ids to service_role;
+savepoint admin_monthly_fixture;
+alter table public.academy_memberships add column history_review_required boolean default false, add column history_reviewed_at timestamptz;
+\ir ../supabase/migrations/20261203173229_admin_monthly_payment_window.sql
+\ir test-admin-monthly-window.sql
+rollback to savepoint admin_monthly_fixture;
 set local role service_role;
 do $$declare owner uuid:='00000000-0000-0000-0000-000000000002'; guardian uuid:='20000000-0000-0000-0000-000000000001'; result jsonb; rid uuid; digest text;begin
  select md5(string_agg(to_jsonb(p)::text,'' order by id)) into digest from payments p;
