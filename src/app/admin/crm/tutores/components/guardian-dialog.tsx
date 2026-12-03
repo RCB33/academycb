@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from "react"
+import { useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
     Dialog,
@@ -30,6 +30,8 @@ interface Props {
 export function GuardianDialog({ mode, guardian, trigger, onUpdate }: Props) {
     const [open, setOpen] = useState(false)
     const [loading, setLoading] = useState(false)
+    const [emailConflict, setEmailConflict] = useState<{ message: string; href: string } | null>(null)
+    const conflictId = useId()
     const router = useRouter()
 
     const [formData, setFormData] = useState({
@@ -42,6 +44,7 @@ export function GuardianDialog({ mode, guardian, trigger, onUpdate }: Props) {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
+        setEmailConflict(null)
         setLoading(true)
 
         try {
@@ -63,6 +66,8 @@ export function GuardianDialog({ mode, guardian, trigger, onUpdate }: Props) {
                     setOpen(false)
                     if (onUpdate) onUpdate()
                     router.refresh()
+                } else if (result.conflictHref) {
+                    setEmailConflict({ message: result.error, href: result.conflictHref })
                 } else {
                     toast.error(result.error || "Error al actualizar")
                 }
@@ -78,6 +83,7 @@ export function GuardianDialog({ mode, guardian, trigger, onUpdate }: Props) {
         <Dialog open={open} onOpenChange={(nextOpen) => {
             if (loading) return
             if (nextOpen && mode === 'edit') setFormData({ full_name: guardian?.full_name || '', email: guardian?.email || '', phone: guardian?.phone || '', notes: guardian?.notes || '', createPortalAccount: false })
+            setEmailConflict(null)
             setOpen(nextOpen)
         }}>
             <DialogTrigger asChild>
@@ -121,10 +127,26 @@ export function GuardianDialog({ mode, guardian, trigger, onUpdate }: Props) {
                             id="email"
                             type="email"
                             value={formData.email}
-                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                            disabled={loading}
+                            aria-invalid={Boolean(emailConflict)}
+                            aria-describedby={emailConflict ? conflictId : undefined}
+                            onChange={(e) => {
+                                setEmailConflict(null)
+                                setFormData({ ...formData, email: e.target.value })
+                            }}
                             placeholder="ejemplo@email.com"
                             maxLength={200}
                         />
+                        {emailConflict && (
+                            <div id={conflictId} role="alert" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                                <p className="font-semibold">{emailConflict.message}</p>
+                                <p>Revisa los jugadores y el acceso familiar de esa ficha. Si es un duplicado vacío y sin acceso, puedes quitarle el correo y volver aquí a guardar. Si pertenece a otra familia, escribe otro correo aquí.</p>
+                                {guardian?.user_id && <p>Si el cambio de acceso al portal ya está en curso, espera a que el tutor confirme los correos.</p>}
+                                <a href={emailConflict.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center font-semibold underline">
+                                    {emailConflict.href === '/admin/crm/tutores' ? 'Buscar ficha en Tutores' : 'Abrir la otra ficha'} ↗
+                                </a>
+                            </div>
+                        )}
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="phone">Teléfono</Label>

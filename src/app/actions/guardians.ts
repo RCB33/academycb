@@ -176,7 +176,17 @@ export async function updateGuardian(id: string, data: { full_name: string; emai
         .maybeSingle()
 
     if (error?.code === 'P0001' && error.message.startsWith('Este correo ya pertenece a un tutor.')) {
-        return { success: false, error: 'Ya hay una ficha de tutor con ese correo. Búscalo en Tutores y comprueba qué ficha tiene vinculados al jugador y su acceso familiar.' }
+        const { data: contacts } = await supabase.from('guardians')
+            .select('id,full_name')
+            .eq('email', parsed.data.email)
+            .neq('id', id)
+            .limit(2)
+        const contact = contacts?.length === 1 ? contacts[0] : null
+        return {
+            success: false,
+            error: contact ? `Este correo ya está en uso en la ficha de ${contact.full_name.trim()}.` : 'Este correo ya está en uso en otra ficha de tutor.',
+            conflictHref: contact ? `/admin/crm/tutores/${contact.id}` : '/admin/crm/tutores',
+        }
     }
     if (error || !saved) return { success: false, error: 'No se pudieron guardar los datos del tutor. Revisa el correo e inténtalo de nuevo.' }
 
