@@ -175,6 +175,9 @@ export async function updateGuardian(id: string, data: { full_name: string; emai
         .select('id')
         .maybeSingle()
 
+    if (error?.code === 'P0001' && error.message.startsWith('Este correo ya pertenece a un tutor.')) {
+        return { success: false, error: 'Ya hay una ficha de tutor con ese correo. Búscalo en Tutores y comprueba qué ficha tiene vinculados al jugador y su acceso familiar.' }
+    }
     if (error || !saved) return { success: false, error: 'No se pudieron guardar los datos del tutor. Revisa el correo e inténtalo de nuevo.' }
 
     revalidatePath('/admin/crm/tutores')

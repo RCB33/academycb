@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typ
 const id='11111111-1111-4111-8111-111111111111'
 let authorized=true,saveError=false,visible=true,record,updates,paths
 function reset(){record={id,full_name:'Tutor original',email:'old@example.invalid',phone:'600000000',notes:'Notas privadas existentes',user_id:'existing-user'};updates=[];paths=[];authorized=true;saveError=false;visible=true}
-const db={from(table){assert.equal(table,'guardians');let values;const q={update(v){values=v;return q},eq(key,value){assert.equal(key,'id');assert.equal(value,id);return q},select(columns){assert.equal(columns,'id');return q},async maybeSingle(){if(saveError)return {data:null,error:{message:'mock error'}};if(!visible)return {data:null,error:null};updates.push(values);Object.assign(record,values);return {data:{id},error:null}}};return q}}
+const db={from(table){assert.equal(table,'guardians');let values;const q={update(v){values=v;return q},eq(key,value){assert.equal(key,'id');assert.equal(value,id);return q},select(columns){assert.equal(columns,'id');return q},async maybeSingle(){if(saveError)return {data:null,error:saveError};if(!visible)return {data:null,error:null};updates.push(values);Object.assign(record,values);return {data:{id},error:null}}};return q}}
 const m={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync('src/app/actions/guardians.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports,name=>{
  if(name==='@/lib/auth')return {requireAdmin:async()=>{if(!authorized)throw Error('Not authorized');return {supabase:db}}}
  if(name==='next/cache')return {revalidatePath:(...args)=>paths.push(args)}
@@ -23,7 +23,8 @@ global.fetch=()=>{throw Error('Network forbidden')}
  for(const patch of [{full_name:' '},{email:'not-email'},{phone:'1'.repeat(41)}]){reset();assert.equal((await save(id,{...data,...patch})).success,false);assert.equal(updates.length,0)}
  reset();assert.equal((await save('invalid',data)).success,false);assert.equal(updates.length,0)
  reset();visible=false;assert.equal((await save(id,data)).success,false);assert.equal(paths.length,0)
- reset();saveError=true;assert.equal((await save(id,data)).success,false);assert.equal(paths.length,0)
+ reset();saveError={code:'P0001',message:'Este correo ya pertenece a un tutor. Vincula la ficha existente; no crees otra.'};assert.match((await save(id,data)).error,/Ya hay una ficha de tutor/);assert.equal(updates.length,0);assert.equal(paths.length,0)
+ reset();saveError={code:'42501',message:'mock error'};assert.equal((await save(id,data)).success,false);assert.equal(paths.length,0)
  reset();authorized=false;await assert.rejects(save(id,data),/Not authorized/);assert.equal(updates.length,0)
  console.log('PASS: guardian contact validation, admin authorization, scoped update, missing rows/errors, shared-profile refresh; notes, account and relationships preserved. Mock query only, no network or live data changes.')
 })().catch(e=>{console.error(e);process.exitCode=1})
