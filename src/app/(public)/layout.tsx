@@ -139,6 +139,8 @@ export default async function PublicLayout({
                             <Link href="/privacidad" className="hover:text-gold">{translate("Privacidad")}</Link>
                             <Link href="/cookies" className="hover:text-gold">{translate("Cookies")}</Link>
                             <Link href="/terminos" className="hover:text-gold">{translate("Condiciones")}</Link>
+                            <Link href="/privacidad-app" className="hover:text-gold">{translate("Privacidad de la app Costa Brava Cup")}</Link>
+                            <Link href="/condiciones-app" className="hover:text-gold">{translate("Condiciones de la app Costa Brava Cup")}</Link>
                         </nav>
                     </div>
                 </footer>

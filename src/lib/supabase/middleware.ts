@@ -21,6 +21,8 @@ const PUBLIC_ROUTES = [
   '/aviso-legal',
   '/autorizacion-imagen',
   '/privacidad',
+  '/privacidad-app',
+  '/condiciones-app',
   '/cookies',
   '/bienvenida',
   '/pago/resultado',
