@@ -113,6 +113,29 @@ const nativeFormData = global.FormData
   tree=render(general)
   assert.equal(nodes(tree).filter(n=>n.type==='input'&&n.props.type==='number').length,2)
   assert.ok(text(tree).includes('100,00'))
+  const quick = { cashOnly:false, label:'Campus', statusButton:{ label:'Pendiente', color:'bg-amber-100' } }
+  for (const [amount, method, expectedMethod] of [[99,'efectivo','cash'],[50,'transferencia','transfer']]) {
+    states = []; calls = []
+    rows = [{ ...receipt('december','player','campus'), amount:99, remaining:99, paid:0, method }, receipt('another')]
+    await button(render(quick), 'Pendiente').props.onClick()
+    tree = render(quick)
+    assert.equal(calls.length, 0)
+    assert.equal(get(tree,n=>n.props?.name==='method').props.defaultValue, expectedMethod)
+    assert.equal(get(tree,n=>n.props?.name==='date').props.defaultValue, new Date().toLocaleDateString('en-CA'))
+    assert.equal(nodes(tree).filter(n=>n.type==='input'&&n.props.type==='checkbox').length,0)
+    get(tree,n=>n.type==='input'&&n.props.type==='number').props.onChange({target:{value:String(amount)}})
+    tree = render(quick)
+    assert.ok(text(button(tree,'Confirmar cobro de')).includes(amount+',00'))
+    assert.ok(text(tree).includes((99-amount)+',00'))
+    global.FormData = class { get(key) { return {date:'2026-12-03',method:expectedMethod}[key] } }
+    await get(tree,n=>n.type==='form').props.onSubmit({preventDefault(){},currentTarget:{}})
+    assert.deepEqual(calls[0].lines,[{id:'december',amount,version:rows[0].updated_at}])
+    assert.equal(calls[0].method,expectedMethod)
+  }
+  states = []; rows = [{ ...receipt('december'),method:'stripe' }]
+  await button(render(quick),'Pendiente').props.onClick()
+  assert.equal(get(render(quick),n=>n.props?.type==='submit').props.disabled,true)
+  console.log('PASS: quick collection confirms only the selected balance, supports full/partial, defaults date and method and blocks a Stripe receipt.')
   console.log('PASS: pupil-first Finance flow, accent-insensitive search, precise month labels, no mixed pupils, automatic totals, partial payments, safe pupil switching and explicit sibling split. Mocked actions; no writes.')
   console.log('PASS: selected month/player only, remaining balance, explicit date, cash-only, partial amount synchronisation, stable retries, refresh, stale receipt guard, existing multi-receipt mode. Mocked actions; no writes.')
 })().catch(error => { console.error(error); process.exitCode = 1 }).finally(() => { global.FormData = nativeFormData })

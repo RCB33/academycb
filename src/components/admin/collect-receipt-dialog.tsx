@@ -20,7 +20,14 @@ function receiptTitle(receipt: Receipt) {
     return [concept, receipt.description].filter(Boolean).join(' · ') || receipt.type
 }
 
-export function CollectReceiptDialog({ paymentId, childId, onSaved, cashOnly=false, singleReceipt=false, label }: { cashOnly?:boolean; singleReceipt?:boolean; label?:string; paymentId?: string; childId?: string; onSaved: () => Promise<void> }) {
+function collectionMethod(method?: string | null) {
+    if (method === 'efectivo' || method === 'cash') return 'cash'
+    if (method === 'transferencia' || method === 'transfer') return 'transfer'
+    if (method === 'bizum' || method === 'external_card') return method
+    return ''
+}
+
+export function CollectReceiptDialog({ paymentId, childId, onSaved, cashOnly=false, singleReceipt=false, label, statusButton }: { statusButton?: { label: string; color: string }; cashOnly?:boolean; singleReceipt?:boolean; label?:string; paymentId?: string; childId?: string; onSaved: () => Promise<void> }) {
     const [open, setOpen] = useState(false)
     const [receipts, setReceipts] = useState<Receipt[]>([])
     const [selectedChild, setSelectedChild] = useState<string | null>(null)
@@ -45,8 +52,8 @@ export function CollectReceiptDialog({ paymentId, childId, onSaved, cashOnly=fal
     async function show() {
         setOpen(true); setLoading(true); setSearch(''); setSelectedChild(null); setReceipts([]); setLines({}); setRequestId(crypto.randomUUID())
         try {
-            const all = await getReceiptsToCollect()
-            const rows = all.filter(p => p.remaining > 0 && (!childId || p.child_id === childId) && (!cashOnly || p.type === 'academy') && (!singleReceipt || p.id === paymentId))
+            const all = await getReceiptsToCollect(singleReceipt ? paymentId : undefined)
+            const rows = all.filter(p => p.remaining > 0 && (!statusButton || !['stripe', 'tarjeta'].includes(p.method || '')) && (!childId || p.child_id === childId) && (!cashOnly || p.type === 'academy') && (!singleReceipt || p.id === paymentId))
             setReceipts(rows)
             const initial = rows.find(p => p.id === paymentId)
             setSelectedChild(initial ? childKey(initial) : childId || null)
@@ -77,11 +84,12 @@ export function CollectReceiptDialog({ paymentId, childId, onSaved, cashOnly=fal
         finally { setBusy(false) }
     }
     return <>
-        <Button size="sm" className={singleReceipt ? 'h-auto min-h-11 w-full whitespace-normal text-left' : undefined} onClick={show}>{label || (cashOnly ? 'Validar efectivo recibido' : 'Registrar pago')}</Button>
+        {statusButton ? <Button type="button" variant="outline" size="sm" className={`min-h-11 rounded-full px-3 text-xs font-bold ${statusButton.color}`} onClick={show} aria-label={`${statusButton.label} · registrar cobro de ${label}`}>{statusButton.label}</Button> :
+        <Button size="sm" className={singleReceipt ? 'h-auto min-h-11 w-full whitespace-normal text-left' : undefined} onClick={show}>{label || (cashOnly ? 'Validar efectivo recibido' : 'Registrar pago')}</Button>}
         <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value) }}>
             <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-                <DialogTitle>{label || 'Registrar pago'}</DialogTitle>
-                <DialogDescription>{singleReceipt ? 'Registra el dinero ya recibido para este mes. Si abonas solo una parte, el resto seguirá pendiente. Los demás meses no cambian.' : 'Elige al alumno y marca qué meses o conceptos ha pagado. Cada recibo es un importe pendiente, no un alumno distinto.'}</DialogDescription>
+                <DialogTitle>{statusButton ? 'Confirmar cobro' : label || 'Registrar pago'}</DialogTitle>
+                <DialogDescription>{statusButton ? 'Comprueba cuánto has recibido, la fecha y el método de pago.' : singleReceipt ? 'Registra el dinero ya recibido para este mes. Si abonas solo una parte, el resto seguirá pendiente. Los demás meses no cambian.' : 'Elige al alumno y marca qué meses o conceptos ha pagado. Cada recibo es un importe pendiente, no un alumno distinto.'}</DialogDescription>
                 {loading ? <p>Cargando…</p> : <form onSubmit={save} className="space-y-4">
                     <fieldset disabled={busy} className="space-y-4">
                         {!receipts.length && <p role="status" className="text-sm">{singleReceipt ? 'Este recibo ya no está disponible para registrar un pago manual. Puede haberse cobrado o estar vinculado a Stripe. Cierra y actualiza la ficha para comprobarlo.' : 'No hay recibos pendientes disponibles. Revisa la inscripción y sus cuotas si falta algún mes.'}</p>}
@@ -126,14 +134,14 @@ export function CollectReceiptDialog({ paymentId, childId, onSaved, cashOnly=fal
                             })}
                             {!singleReceipt && <p className="text-xs text-slate-600">Si solo has recibido una parte, cambia el importe de ese concepto. El resto seguirá pendiente.</p>}
                             {!childId && !singleReceipt && selectedChild && <details className="rounded-xl border p-3 text-sm"><summary className="cursor-pointer font-semibold">¿Un solo pago para hermanos?</summary><p className="my-2 text-xs text-slate-600">Puedes añadir otro alumno a este mismo cobro. Deben compartir tutor; se comprobará al guardar.</p><Button type="button" variant="outline" onClick={() => { setSelectedChild(null); setSearch('') }}>Añadir hermano al mismo pago</Button></details>}
-                            <p aria-live="polite" className="rounded-xl bg-slate-100 p-3 font-bold">Total a registrar: {money(sumCents / 100)}</p>
-                            <label className="block text-sm">Fecha real de recepción<Input name="date" type="date" required max={new Date().toLocaleDateString('en-CA')} defaultValue={singleReceipt ? '' : new Date().toLocaleDateString('en-CA')} /></label>
-                            <label className="block text-sm">Método utilizado<select name="method" required className="mt-1 w-full rounded border p-2">{cashOnly ? <option value="cash">Efectivo</option> : <><option value="transfer">Transferencia</option><option value="cash">Efectivo</option><option value="bizum">Bizum</option><option value="external_card">Tarjeta / TPV externo (ya recibido)</option></>}</select></label>
-                            <p className="text-xs text-slate-500">Este formulario registra un importe ya recibido. No carga ninguna tarjeta ni crea una suscripción en Stripe.</p>
-                            <label className="block text-sm">Referencia u observaciones (opcional)<Input name="note" maxLength={500} placeholder="Ej. Recibido del tutor el lunes" /></label>
-                            <label className="flex gap-2 text-sm"><input type="checkbox" required />Confirmo que hemos recibido este importe para los conceptos seleccionados.</label>
+                            {!statusButton && <p aria-live="polite" className="rounded-xl bg-slate-100 p-3 font-bold">Total a registrar: {money(sumCents / 100)}</p>}
+                            <label className="block text-sm">Fecha real de recepción<Input name="date" type="date" required max={new Date().toLocaleDateString('en-CA')} defaultValue={singleReceipt && !statusButton ? '' : new Date().toLocaleDateString('en-CA')} /></label>
+                            <label className="block text-sm">Método utilizado<select name="method" required defaultValue={statusButton ? collectionMethod(selectedReceipts[0]?.method) : undefined} className="mt-1 w-full rounded border p-2">{statusButton && <option value="" disabled>Elige cómo has recibido el pago</option>}{cashOnly ? <option value="cash">Efectivo</option> : <><option value="transfer">Transferencia</option><option value="cash">Efectivo</option><option value="bizum">Bizum</option><option value="external_card">Tarjeta / TPV externo (ya recibido)</option></>}</select></label>
+                            {!statusButton && <p className="text-xs text-slate-500">Este formulario registra un importe ya recibido. No carga ninguna tarjeta ni crea una suscripción en Stripe.</p>}
+                            {!statusButton && <label className="block text-sm">Referencia u observaciones (opcional)<Input name="note" maxLength={500} placeholder="Ej. Recibido del tutor el lunes" /></label>}
+                            {!statusButton && <label className="flex gap-2 text-sm"><input type="checkbox" required />Confirmo que hemos recibido este importe para los conceptos seleccionados.</label>}
                         </section>}
-                        <Button type="submit" disabled={!validAmounts || busy} className="w-full">{busy ? 'Guardando…' : 'Confirmar pago'}</Button>
+                        <Button type="submit" disabled={!validAmounts || busy} className="w-full">{busy ? 'Guardando…' : statusButton ? `Confirmar cobro de ${money(sumCents / 100)}` : 'Confirmar pago'}</Button>
                     </fieldset>
                 </form>}
             </DialogContent>

@@ -41,6 +41,7 @@ export type FinanceTransaction = {
     date: string
     method?: string | null
     paymentId?: string
+    canCollectManually?: boolean
     manualManageable?: boolean
     childName?: string
     allocationPaymentId?: string
@@ -306,6 +307,8 @@ export async function getFinanceOverview(monthInput: string): Promise<{
                 paymentId: payment.id,
                 childName: child?.full_name,
                 allocationPaymentId: balance.hasAllocations ? payment.id : undefined,
+                canCollectManually: ['pending', 'failed'].includes(payment.status) && balance.remaining > 0
+                    && !payment.stripe_payment_intent_id && !payment.stripe_invoice_id && !['stripe', 'tarjeta'].includes(payment.method || ''),
                 manualManageable: !balance.hasAllocations && role === 'admin' && !payment.ref_id && !payment.stripe_payment_intent_id && !payment.stripe_invoice_id && ['cash', 'efectivo', 'transfer', 'transferencia'].includes(payment.method || ''),
             })
         }
@@ -541,12 +544,14 @@ export async function setPaymentStatus(paymentId: string, statusInput: 'paid' | 
     return { success: true }
 }
 
-export async function getReceiptsToCollect() {
+export async function getReceiptsToCollect(paymentId?: string) {
     const { supabase } = await requireFinanceAccess()
-    const { data, error } = await supabase.from('payments')
-        .select('id, child_id, description, type, concept_code, covered_month, amount, due_date, updated_at, status, child:children(full_name), manual_receipt_allocations(amount,paid_date,method,voided_at)')
+    let query = supabase.from('payments')
+        .select('id, child_id, description, method, type, concept_code, covered_month, amount, due_date, updated_at, status, child:children(full_name), manual_receipt_allocations(amount,paid_date,method,voided_at)')
         .in('status', ['pending', 'failed']).is('stripe_payment_intent_id', null).is('stripe_invoice_id', null)
         .order('due_date', { ascending: true })
+    if (paymentId) query = query.eq('id', paymentId)
+    const { data, error } = await query
     if (error) throw new Error('No se pudieron cargar los recibos')
     return (data || []).map(p => ({ ...p, ...receiptBalance(p), childName: (p.child as unknown as { full_name: string } | null)?.full_name || 'Sin jugador vinculado' }))
 }

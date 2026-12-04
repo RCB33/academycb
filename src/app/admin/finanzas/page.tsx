@@ -459,16 +459,20 @@ export default function FinancePage() {
                                                 </TableCell>
                                                 <TableCell><Badge className={`${typeCfg.color} border-none font-bold text-[10px] uppercase`}>{typeCfg.label}</Badge></TableCell>
                                                 <TableCell className="text-xs font-medium text-slate-500">{new Date(tx.date).toLocaleDateString('es', { day: 'numeric', month: 'short' })}</TableCell>
-                                                <TableCell><Badge className={`${statusCfg.color} border-none font-bold text-[10px] uppercase`}>{tx.type === 'gasto' ? 'Registrado' : statusCfg.label}</Badge></TableCell>
+                                                <TableCell>
+                                                    {tx.canCollectManually && tx.paymentId ? (
+                                                        <CollectReceiptDialog paymentId={tx.paymentId} singleReceipt statusButton={statusCfg}
+                                                            label={[tx.childName, tx.concept].filter(Boolean).join(' · ')}
+                                                            onSaved={async () => { await Promise.all([fetchAll(), fetchPaymentGrid()]) }} />
+                                                    ) : <Badge className={`${statusCfg.color} border-none font-bold text-[10px] uppercase`}>{tx.type === 'gasto' ? 'Registrado' : statusCfg.label}</Badge>}
+                                                </TableCell>
                                                 <TableCell className="text-right py-3.5 pr-6">
                                                     <span className={`text-base font-black ${tx.type === 'gasto' ? 'text-red-600' : tx.status === 'paid' ? 'text-slate-900' : ['pending', 'overdue', 'failed'].includes(tx.status) ? 'text-amber-600' : 'text-slate-300 line-through'}`}>
                                                         {tx.amount.toLocaleString('es', { minimumFractionDigits: 2 })}€
                                                     </span>
                                                 </TableCell>
                                                 <TableCell className="text-right pr-6">
-                                                    {tx.paymentId && ['pending', 'overdue', 'failed'].includes(tx.status) ? (
-                                                        <CollectReceiptDialog paymentId={tx.paymentId} onSaved={async () => { await Promise.all([fetchAll(), fetchPaymentGrid()]) }} />
-                                                    ) : tx.paymentId && tx.status === 'paid' && !tx.allocationPaymentId ? (
+                                                    {tx.paymentId && tx.status === 'paid' && !tx.allocationPaymentId ? (
                                                         <Button size="sm" variant="ghost" className="h-8 text-[10px] text-slate-400 hover:text-amber-600" disabled={markingId === tx.paymentId} onClick={() => handlePaymentStatus(tx.paymentId!, 'pending')}>
                                                             <RotateCcw className="h-3 w-3 mr-1" /> Reabrir recibo
                                                         </Button>
