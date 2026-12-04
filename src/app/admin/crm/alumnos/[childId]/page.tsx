@@ -45,6 +45,7 @@ import { PlayerMonthlyPayments } from '@/components/admin/player-monthly-payment
 import { PlayerPaymentMethods } from '@/components/admin/player-payment-methods'
 import { getStudentPayments } from "@/app/actions/payments"
 import { ManageAchievementsDialog } from "@/components/admin/manage-achievements-dialog"
+import { TournamentAccessButton } from "@/components/admin/tournament-access-button"
 import { GuardianDialog } from "@/app/admin/crm/tutores/components/guardian-dialog"
 import { LinkGuardianDialog } from "@/components/admin/link-guardian-dialog"
 import { ReportDownloadButton } from "@/components/admin/report-download-button"
@@ -405,7 +406,8 @@ export default function StudentProfilePage({ params, searchParams }: { params: P
                                             </a>}
                                             {!g.phone && <p className="text-sm text-slate-500">Teléfono pendiente de completar</p>}
                                             {!g.email && <p className="text-sm text-slate-500">Correo pendiente de completar</p>}
-                                            <div className="py-2">
+                                            <div className="flex flex-wrap gap-2 py-2">
+                                                <TournamentAccessButton guardianId={g.id} email={g.email} />
                                                 <GuardianDialog mode="edit" guardian={g} onUpdate={fetchStudentData} trigger={
                                                     <Button className="min-h-11 bg-gold font-bold text-navy hover:bg-gold/80" aria-label={`Editar tutor: ${g.full_name}`}>
                                                         <Pencil className="mr-2 h-4 w-4" /> Editar tutor

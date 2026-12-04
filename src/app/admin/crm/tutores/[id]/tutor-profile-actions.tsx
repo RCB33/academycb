@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button"
 import { MessageCircle } from "lucide-react"
 import { GuardianDialog } from '../components/guardian-dialog'
+import { TournamentAccessButton } from '@/components/admin/tournament-access-button'
 import { GuardianAccessButton } from '@/components/admin/guardian-access-button'
 
 interface Props {
@@ -21,6 +22,7 @@ export function TutorProfileActions({ guardian }: Props) {
 
     return (
         <div className="flex gap-2 flex-wrap justify-end">
+            <TournamentAccessButton guardianId={guardian.id} email={guardian.email} />
             <GuardianAccessButton id={guardian.id} hasAccount={Boolean(guardian.user_id)} email={guardian.email} />
 
             {guardian.phone && (

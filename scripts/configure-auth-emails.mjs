@@ -85,10 +85,24 @@ const templates = [
     },
 ]
 
+// Keep standard signup and sign-in messages for the public form. Only the
+// staff-initiated tournament redirect receives the cross-device verification link.
+export function tournamentAccessTemplate(original) {
+    const url = SITE_URL + '/torneos/inscripcion/verificar'
+    const content = layout({
+        eyebrow: 'Academy Costa Brava', title: 'Tu enlace para inscribirte a torneos',
+        intro: 'El equipo de Academy te envía el acceso para solicitar plaza en los torneos. Pulsa el botón y escribe el correo en el que has recibido este mensaje.',
+        detail: 'El enlace es personal y dura 30 minutos. Si la página te pide un código, utiliza el de este mensaje.',
+        code: '{{ .Token }}', buttonLabel: 'Continuar a torneos', buttonHref: url + '#codigo={{ .Token }}',
+    })
+    return `{{ if eq .RedirectTo "${url}" }}${content}{{ else }}${original}{{ end }}`
+}
+
 export function buildAuthConfig(codeOnly = false) {
     const config = (codeOnly ? templates.filter(t => ['invite', 'recovery'].includes(t.id)) : templates).reduce((currentConfig, template) => {
         currentConfig[template.subjectKey] = template.subject
-        currentConfig[template.contentKey] = template.html
+        currentConfig[template.contentKey] = ['confirmation', 'magic_link'].includes(template.id)
+            ? tournamentAccessTemplate(template.html) : template.html
         if (template.notificationKey) currentConfig[template.notificationKey] = true
         return currentConfig
     }, {})
