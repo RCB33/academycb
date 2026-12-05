@@ -43,5 +43,23 @@ function find(node, predicate) { if (!node || typeof node !== 'object') return n
   tree = render()
   assert(find(tree, n => n.type === 'h1' && n.props.children === '¡Contraseña guardada!'), 'Success remains visible on subsequent renders')
   assert(!slots.includes('Fixture-password-99'), 'Passwords cleared after completion')
+  slots = []; posts = 0
+  global.window.location = {hash:'#codigo=48273106&email=family%2Btest%40example.invalid',pathname:'/portal/codigo',search:'?type=recovery'}
+  global.window.history = {replaceState(_state,_title,url){ assert.equal(url,'/portal/codigo?type=recovery');global.window.location.hash='' }}
+  let verified
+  global.fetch = async (_url, options) => {
+    assert.equal(options?.method,'POST')
+    posts++
+    verified = JSON.parse(options.body)
+    return {ok:true,json:async()=>({step:'password',email:verified.email})}
+  }
+  render(); tree=render()
+  assert.equal(posts,0,'Opening the email or previewing its link must not consume the code')
+  assert.equal(global.window.location.hash,'')
+  assert(!find(tree,n=>n.props?.id==='email-code'),'Link already carries the code')
+  assert(find(tree,n=>n.type==='p' && n.props.children==='family+test@example.invalid'))
+  await find(tree,n=>n.type==='form').props.onSubmit({preventDefault(){}})
+  assert.deepEqual(verified,{action:'verify',email:'family+test@example.invalid',token:'48273106',type:'recovery'})
+  assert(find(render(),n=>n.props?.id==='new-password'))
   console.log('PASS: saved confirmation, cleared password, blocked duplicate submission and persistent success screen with verified email and explicit portal link. Mock UI only.')
 })().catch(error => { console.error(error); process.exitCode = 1 })

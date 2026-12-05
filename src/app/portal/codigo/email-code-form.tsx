@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 
 const messages = {
     es: {
+        linkIntro: 'Comprueba que este es tu correo y continúa para elegir tu contraseña.', continue: 'Continuar',
         title: 'Tu acceso a Academy', codeStep: '1. Verifica tu email', passwordStep: '2. Crea tu contraseña',
         intro: 'Escribe el email de la inscripción y el código que has recibido. Después crearás tu contraseña personal.',
         email: 'Email de la inscripción', code: 'Código del correo', verify: 'Validar código y continuar',
@@ -30,6 +31,7 @@ const messages = {
         invalid_request: 'Revisa el email, el código y las contraseñas. La contraseña debe tener entre 8 y 72 caracteres.',
     },
     ca: {
+        linkIntro: 'Comprova que aquest és el teu correu i continua per triar la contrasenya.', continue: 'Continuar',
         title: 'El teu accés a Academy', codeStep: '1. Verifica el teu email', passwordStep: '2. Crea la teva contrasenya',
         intro: 'Escriu l’email de la inscripció i el codi que has rebut. Després crearàs la teva contrasenya personal.',
         email: 'Email de la inscripció', code: 'Codi del correu', verify: 'Validar el codi i continuar',
@@ -50,6 +52,7 @@ const messages = {
         invalid_request: 'Revisa l’email, el codi i les contrasenyes. La contrasenya ha de tenir entre 8 i 72 caràcters.',
     },
     en: {
+        linkIntro: 'Check that this is your email and continue to choose your password.', continue: 'Continue',
         title: 'Your Academy access', codeStep: '1. Verify your email', passwordStep: '2. Create your password',
         intro: 'Enter the email used for registration and the code you received. Then create your personal password.',
         email: 'Registration email', code: 'Email code', verify: 'Verify code and continue',
@@ -74,7 +77,7 @@ const messages = {
 export function EmailCodeForm({ initialType, next }: { initialType: 'invite' | 'recovery'; next?: string }) {
     const t = messages[useLocale()]
     const [type, setType] = useState(initialType)
-    const [step, setStep] = useState<'checking' | 'code' | 'password' | 'complete'>('checking')
+    const [step, setStep] = useState<'checking' | 'link' | 'code' | 'password' | 'complete'>('checking')
     const [destination, setDestination] = useState('/portal')
     const completed = useRef(false)
     const [email, setEmail] = useState('')
@@ -88,7 +91,22 @@ export function EmailCodeForm({ initialType, next }: { initialType: 'invite' | '
     const [notice, setNotice] = useState(false)
     const passwordInput = useRef<HTMLInputElement>(null)
 
+    const openedFromEmail = useRef(false)
     useEffect(() => {
+        if (openedFromEmail.current) return
+        const fragment = new URLSearchParams((window.location.hash || '').slice(1))
+        const address = fragment.get('email') || ''
+        const code = fragment.get('codigo') || ''
+        if (fragment.has('codigo')) {
+            window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+            if (initialType === 'recovery' && /^\d{6,10}$/.test(code) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+                openedFromEmail.current = true
+                setEmail(address)
+                setToken(code)
+                setStep('link')
+                return
+            }
+        }
         let active = true
         fetch('/api/auth/email-code', { cache: 'no-store' }).then(r => r.json()).then(data => {
             if (!active) return
@@ -97,7 +115,7 @@ export function EmailCodeForm({ initialType, next }: { initialType: 'invite' | '
             else { try { const remembered = sessionStorage.getItem('academy-access-email'); if (remembered) setEmail(remembered) } catch {} }
         }).catch(() => { if (active) setStep('code') })
         return () => { active = false }
-    }, [])
+    }, [initialType])
     useEffect(() => { if (step === 'password') passwordInput.current?.focus() }, [step])
     useEffect(() => {
         if (cooldown <= 0) return
@@ -111,10 +129,11 @@ export function EmailCodeForm({ initialType, next }: { initialType: 'invite' | '
         if (step === 'password' && password !== confirmation) { setError(t.mismatch); return }
         inFlight.current = true; setBusy(true); setError('')
         try {
-            const response = await fetch('/api/auth/email-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(step === 'code' ? { action: 'verify', email, token, type } : { action: 'password', password, confirmation, next }) })
+            const response = await fetch('/api/auth/email-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(step === 'code' || step === 'link' ? { action: 'verify', email, token, type } : { action: 'password', password, confirmation, next }) })
             const result = await response.json()
             if (!response.ok) {
                 setError(t[result.error as keyof typeof t] || t.unavailable)
+                if (step === 'link' && result.error === 'invalid_code') { setStep('code'); setToken('') }
                 if (result.error === 'expired_setup') { setStep('code'); setToken(''); setPassword(''); setConfirmation('') }
                 return
             }
@@ -157,10 +176,10 @@ export function EmailCodeForm({ initialType, next }: { initialType: 'invite' | '
                     </div>
                     <a href={destination} className="mt-6 flex min-h-12 items-center justify-center rounded-md bg-gold px-4 py-3 text-center font-bold text-navy">{t.enter}</a>
                 </div> : <>
-                    <p className="mt-5 text-sm font-bold text-navy">{step === 'code' ? t.codeStep : t.passwordStep}</p>
-                    <p className="mt-2 text-sm leading-relaxed text-slate-600">{step === 'code' ? t.intro : t.passwordIntro}</p>
+                    <p className="mt-5 text-sm font-bold text-navy">{step === 'password' ? t.passwordStep : t.codeStep}</p>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600">{step === 'link' ? t.linkIntro : step === 'code' ? t.intro : t.passwordIntro}</p>
                     <form className="mt-6 space-y-4" onSubmit={submit}>
-                        {step === 'code' ? <>
+                        {step === 'link' ? <p className="break-all font-semibold text-navy">{email}</p> : step === 'code' ? <>
                             <div className="space-y-2"><Label htmlFor="code-email">{t.email}</Label><Input id="code-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required maxLength={254} disabled={busy} /></div>
                             <div className="space-y-2"><Label htmlFor="email-code">{t.code}</Label><Input id="email-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" minLength={6} maxLength={10} value={token} onChange={e => setToken(e.target.value.replace(/\D/g, ''))} required disabled={busy} className="h-14 text-center text-2xl tracking-[.25em]" /></div>
                         </> : <>
@@ -170,7 +189,7 @@ export function EmailCodeForm({ initialType, next }: { initialType: 'invite' | '
                         </>}
                         {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
                         {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{t.sent}</p>}
-                        <Button disabled={busy} className="min-h-12 h-auto w-full whitespace-normal bg-gold py-3 font-bold text-navy hover:bg-gold/90">{busy && <Loader2 className="mr-2 h-4 w-4 shrink-0 animate-spin" />}{busy ? (step === 'password' ? t.saving : t.checking) : step === 'code' ? t.verify : t.save}</Button>
+                        <Button disabled={busy} className="min-h-12 h-auto w-full whitespace-normal bg-gold py-3 font-bold text-navy hover:bg-gold/90">{busy && <Loader2 className="mr-2 h-4 w-4 shrink-0 animate-spin" />}{busy ? (step === 'password' ? t.saving : t.checking) : step === 'link' ? t.continue : step === 'code' ? t.verify : t.save}</Button>
                         {step === 'code' && <Button type="button" variant="outline" disabled={busy || cooldown > 0} onClick={sendCode} className="min-h-12 h-auto w-full whitespace-normal py-3 text-navy">{t.request}{cooldown > 0 ? ` (${cooldown}s)` : ''}</Button>}
                     </form>
                 </>}
