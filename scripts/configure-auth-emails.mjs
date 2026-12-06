@@ -110,14 +110,15 @@ export function buildAuthConfig(codeOnly = false) {
     return config
 }
 
-function renderPreview(html) {
+export function renderPreview(html, email = 'familia+academy@example.invalid') {
+    const visibleEmail = email.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
     return html
         .replaceAll('{{ .ConfirmationURL }}', `${SITE_URL}/portal`)
         .replaceAll('{{ .Token }}', '48273106')
-        .replaceAll('{{ .Email | urlquery }}', 'familia%40example.invalid')
+        .replaceAll('{{ .Email | urlquery }}', () => encodeURIComponent(email))
         .replaceAll('{{ .NewEmail }}', 'nuevo-correo@ejemplo.com')
         .replaceAll('{{ .OldEmail }}', 'correo-anterior@ejemplo.com')
-        .replaceAll('{{ .Email }}', 'nuevo-correo@ejemplo.com')
+        .replaceAll('{{ .Email }}', () => visibleEmail)
         .replaceAll('{{ .OldPhone }}', '+34 600 000 001')
         .replaceAll('{{ .Phone }}', '+34 600 000 002')
         .replaceAll('{{ .FactorType }}', 'Aplicación de autenticación')
