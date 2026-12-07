@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),assert=require('node:assert/strict'),React=require('react'),{renderToStaticMarkup}=require('react-dom/server')
-const product={id:'08233f36-e02a-435d-a4f3-b853ccd21018',name:'Uniforme Entrenamiento Oficial Academy',price:65,sizes:['S','M','L','XL'],size_guide_url:null}
+const product={id:'08233f36-e02a-435d-a4f3-b853ccd21018',name:'Uniforme Entrenamiento Oficial Academy',price:65,sizes:['L','M','S','XL','XS'],size_guide_url:null}
 const plan={id:'11111111-1111-4111-8111-111111111111',name:'Academia',description:'',sessions_per_week:1,price:75,enrollment_fee:30,season_start:'2026-09-15',season_end:'2027-05-31',is_active:true,updated_at:''}
 const group={id:'22222222-2222-4222-8222-222222222222',name:'Grupo',schedule:'17:00',category_id:null,max_players:null,status:'active',updated_at:'',public_offer:{day:'Lunes',kind:'field',location:'Campo',birth_from:2010,birth_to:2022,published:true,note:'',order:0}}
 const tables={teams:[group],membership_plans:[plan],store_products:product}
@@ -16,9 +16,9 @@ const cache={};function load(file){file=path.resolve(file);if(cache[file])return
  });return cache[file]=m.exports}
 ;(async()=>{
  const {academyEquipmentSelection,academyQuote}=load('src/lib/offering.ts')
- const input={equipment_ack:'yes',equipment_owns:'no',equipment_size:'S',equipment_foot_size:'34.5'}
+ const input={equipment_ack:'yes',equipment_owns:'no',equipment_size:'XS',equipment_foot_size:'34.5'}
  const kit=academyEquipmentSelection(product,input)
- assert.equal(kit.price,65);assert.equal(kit.foot_size,'34.5')
+ assert.equal(kit.size,'XS');assert.equal(kit.price,65);assert.equal(kit.foot_size,'34.5')
  assert.equal(academyEquipmentSelection(product,{...input,equipment_foot_size:'34,5'}).foot_size,'34.5');assert.equal(academyEquipmentSelection(product,{...input,equipment_foot_size:'34.0'}).foot_size,'34')
  for(const changes of [{equipment_ack:''},{equipment_owns:''},{equipment_size:''},{equipment_size:'XXL'},{equipment_foot_size:''},{equipment_foot_size:'0'},{equipment_foot_size:'34.7'},{equipment_foot_size:'Infinity'}])assert.throws(()=>academyEquipmentSelection(product,{...input,...changes}))
  assert.throws(()=>academyEquipmentSelection(null,input))
@@ -39,7 +39,7 @@ const cache={};function load(file){file=path.resolve(file);if(cache[file])return
  const {AcademyEquipment}=load('src/app/(public)/inscripcion/academy-equipment.tsx')
  const html=renderToStaticMarkup(React.createElement(AcademyEquipment,{prefix:'player_0_',equipment:product,owns:false,onOwnsChange(){}}))
  assert.match(html,/required=""[^>]*name="player_0_equipment_ack"/)
- assert.match(html,/name="player_0_equipment_size"/);assert.match(html,/name="player_0_equipment_foot_size"/);assert.match(html,/65.00/)
+ assert.match(html,/<option value="XS">XS<\/option><option value="S">S<\/option>/);assert.match(html,/name="player_0_equipment_size"/);assert.match(html,/name="player_0_equipment_foot_size"/);assert.match(html,/65.00/)
  const ownHtml=renderToStaticMarkup(React.createElement(AcademyEquipment,{prefix:'player_1_',equipment:product,owns:true,onOwnsChange(){}}))
  assert.doesNotMatch(ownHtml,/name="player_1_equipment_size"|name="player_1_equipment_foot_size"/);assert.match(ownHtml,/Secretaría comprobará/)
  assert.equal(academyQuote(plan,'2027-05-31',false,65).remaining.length,0)

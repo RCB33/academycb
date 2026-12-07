@@ -10,11 +10,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
 import { upsertProduct, hideProduct } from '@/app/actions/admin-shop'
 import { SizeGuide } from '@/components/portal/size-guide'
-import { sizeGuideFileError, SIZE_GUIDE_TYPES } from '@/lib/size-guide'
+import { sizeGuideFileError, SIZE_GUIDE_TYPES, standardClothingSizes } from '@/lib/size-guide'
 import { createClient } from '@/lib/supabase/client'
 import { productSchema, type StoreProduct } from '@/lib/store-inventory'
 
 type SizeRow = { size: string; stock: string }
+const defaultSizeRows = () => standardClothingSizes.map(size => ({ size, stock: '0' }))
 const emptyForm = { id: undefined as string | undefined, updated_at: undefined as string | undefined, name: '', description: '', price: '', image_url: '', size_guide_url: null as string | null, variant_type: 'size' as 'size' | 'color', is_active: true }
 export function ProductsTable({ products }: { products: StoreProduct[] }) {
   const router = useRouter()
@@ -22,7 +23,7 @@ export function ProductsTable({ products }: { products: StoreProduct[] }) {
   const [form, setForm] = useState(emptyForm)
   const color = form.variant_type === 'color'
   const optionLabel = color ? 'Color' : 'Talla'
-  const [sizes, setSizes] = useState<SizeRow[]>([{ size: 'S', stock: '0' }, { size: 'M', stock: '0' }, { size: 'L', stock: '0' }, { size: 'XL', stock: '0' }])
+  const [sizes, setSizes] = useState<SizeRow[]>(defaultSizeRows)
   const [file, setFile] = useState<File | null>(null), [preview, setPreview] = useState(''), [mode, setMode] = useState<'file' | 'url'>('file')
   const [guideFile, setGuideFile] = useState<File | null>(null)
   const guideInput = useRef<HTMLInputElement>(null)
@@ -30,7 +31,7 @@ export function ProductsTable({ products }: { products: StoreProduct[] }) {
   const reusableGuides = products.filter((p, index, list) => p.size_guide_url && list.findIndex(other => other.size_guide_url === p.size_guide_url) === index)
   function edit(product?: StoreProduct) {
     setForm(product ? { id: product.id, updated_at: product.updated_at, name: product.name, description: product.description || '', price: String(product.price), image_url: product.image_url || '', size_guide_url: product.size_guide_url || null, variant_type: product.variant_type || 'size', is_active: !!product.is_active } : emptyForm)
-    setSizes(product ? Object.entries(product.stock_by_size || {}).map(([size, stock]) => ({ size, stock: String(stock) })) : ['S','M','L','XL'].map(size => ({ size, stock: '0' })))
+    setSizes(product ? Object.entries(product.stock_by_size || {}).map(([size, stock]) => ({ size, stock: String(stock) })) : defaultSizeRows())
     setGuideFile(null); setFile(null); setPreview(''); setMode('file'); setError(''); setOpen(true)
   }
   function chooseFile(next?: File) {
@@ -103,7 +104,7 @@ export function ProductsTable({ products }: { products: StoreProduct[] }) {
         <label className="block space-y-2"><span className="font-semibold">Título del producto</span><Input required maxLength={120} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
         <label className="block space-y-2"><span className="font-semibold">Descripción</span><Textarea maxLength={1000} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
         <label className="block space-y-2"><span className="font-semibold">Precio (€)</span><Input required type="number" min="0" max="100000" step="0.01" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} /></label>
-        <label className="block space-y-2"><span className="font-semibold">Tipo de producto</span><select aria-label="Tipo de producto" className="min-h-11 w-full rounded-lg border bg-white px-3" value={form.variant_type} onChange={e => { const variant_type=e.target.value as 'size'|'color'; setForm({...form,variant_type}); if(!form.id && sizes.every(r=>r.stock==='0')) setSizes(variant_type==='color'?[{size:'',stock:'0'}]:['S','M','L','XL'].map(size=>({size,stock:'0'}))); }}><option value="size">Ropa · elegir talla</option><option value="color">Accesorio · elegir color</option></select></label>
+        <label className="block space-y-2"><span className="font-semibold">Tipo de producto</span><select aria-label="Tipo de producto" className="min-h-11 w-full rounded-lg border bg-white px-3" value={form.variant_type} onChange={e => { const variant_type=e.target.value as 'size'|'color'; setForm({...form,variant_type}); if(!form.id && sizes.every(r=>r.stock==='0')) setSizes(variant_type==='color'?[{size:'',stock:'0'}]:defaultSizeRows()); }}><option value="size">Ropa · elegir talla</option><option value="color">Accesorio · elegir color</option></select></label>
         <div className="space-y-3"><h3 className="font-semibold">Existencias por {color ? 'color' : 'talla'}</h3><div className="grid grid-cols-[1fr_1fr_44px] gap-2 text-sm text-slate-500"><span>{optionLabel}</span><span>Unidades disponibles</span></div>
           {sizes.map((row, index) => <div key={index} className="grid grid-cols-[1fr_1fr_44px] gap-2"><Input aria-label={`${optionLabel} ${index + 1}`} required maxLength={80} placeholder={color ? "Azul marino, rojo…" : "S, M, 10 años…"} value={row.size} onChange={e => setSizes(sizes.map((r, i) => i === index ? { ...r, size: e.target.value } : r))} /><Input aria-label={`Unidades de ${row.size || `${optionLabel.toLowerCase()} ${index + 1}`}`} required type="number" min="0" max="100000" step="1" value={row.stock} onChange={e => setSizes(sizes.map((r, i) => i === index ? { ...r, stock: e.target.value } : r))} /><Button type="button" variant="outline" disabled={sizes.length === 1} aria-label={`Quitar ${optionLabel.toLowerCase()} ${row.size}`} onClick={() => setSizes(sizes.filter((_, i) => i !== index))}><Trash2 className="h-4 w-4" /></Button></div>)}
           <Button type="button" variant="outline" disabled={sizes.length >= 20} onClick={() => setSizes([...sizes, { size: '', stock: '0' }])}>Añadir {color ? 'color' : 'talla'}</Button><p className="text-xs text-slate-500">Pon 0 para dejar una opción agotada. El total se calcula automáticamente.</p>

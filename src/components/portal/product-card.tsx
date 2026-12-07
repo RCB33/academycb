@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { orderedClothingSizes } from '@/lib/size-guide'
 import { SizeGuide } from './size-guide'
 import { ShoppingCart } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -22,7 +23,7 @@ export function ProductCard({ product }: { product: StoreProduct }) {
     <div className="flex flex-1 flex-col gap-4 p-5"><div className="flex items-start justify-between gap-3"><h3 className="text-lg font-bold text-navy">{product.name}</h3><strong className="whitespace-nowrap text-navy">{Number(product.price).toFixed(2)} €</strong></div>
       <p className="flex-1 whitespace-pre-line text-sm text-slate-600">{product.description}</p>
       <label className="space-y-2 text-sm font-semibold text-navy"><span>{t(color ? 'Color' : 'Talla')}</span><select aria-label={`${t(color ? 'Color' : 'Talla')} · ${product.name}`} value={size} onChange={e => setSize(e.target.value)} className="min-h-11 w-full rounded-lg border bg-white px-3">
-        <option value="">{t(color ? 'Elige un color' : 'Elige una talla')}</option>{product.sizes.map(s => <option key={s} value={s} disabled={sizeAvailable(product, s) === 0}>{s}{sizeAvailable(product, s) === 0 ? ` · ${t(color ? 'Agotado' : 'Agotada')}` : ''}</option>)}
+        <option value="">{t(color ? 'Elige un color' : 'Elige una talla')}</option>{(color ? product.sizes : orderedClothingSizes(product.sizes)).map(s => <option key={s} value={s} disabled={sizeAvailable(product, s) === 0}>{s}{sizeAvailable(product, s) === 0 ? ` · ${t(color ? 'Agotado' : 'Agotada')}` : ''}</option>)}
       </select></label>
       {!color && <SizeGuide url={product.size_guide_url} productName={product.name} />}
       <p className="min-h-5 text-sm text-slate-600" role="status">{product.stock === 0 ? t('Producto agotado') : size ? available === 0 ? t(color ? 'Este color está agotado' : 'Esta talla está agotada') : `${available} ${t('unidades disponibles')}${inCart ? ` · ${inCart} ${t('en tu carrito')}` : ''}` : t(color ? 'Selecciona el color para ver las unidades disponibles.' : 'Selecciona la talla para ver las unidades disponibles.')}</p>
