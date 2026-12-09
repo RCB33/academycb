@@ -1,4 +1,6 @@
 "use client"
+import * as Dialog from '@radix-ui/react-dialog'
+import { useViewOnly } from '@/components/admin/view-only'
 import { useT } from '@/lib/i18n/client'
 
 
@@ -36,7 +38,14 @@ export default function CartDrawer() {
         phone: ''
     })
 
-    if (!isCartOpen) return null
+    const viewOnly = useViewOnly()
+    if (viewOnly || !isCartOpen) return null
+
+    function closeDrawer() {
+        setIsCheckout(false)
+        setOrderError('')
+        setIsCartOpen(false)
+    }
 
     const handleCheckout = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -82,28 +91,23 @@ export default function CartDrawer() {
     }
 
     return (
-        <div className="fixed inset-0 z-[100] overflow-hidden">
-            {/* Overlay */}
-            <div
-                className="absolute inset-0 bg-navy/60 backdrop-blur-sm transition-opacity"
-                onClick={() => setIsCartOpen(false)}
-            />
-
-            <div className="absolute inset-y-0 right-0 max-w-full flex">
-                <div className="relative w-screen max-w-md pointer-events-auto">
-                    <div className="h-full flex flex-col bg-white shadow-2xl animate-in slide-in-from-right duration-300">
+        <Dialog.Root open={isCartOpen} onOpenChange={open => { if (!open) closeDrawer() }}>
+            <Dialog.Portal>
+                <Dialog.Overlay className="fixed inset-0 z-[100] bg-navy/60 backdrop-blur-sm" />
+                <Dialog.Content aria-describedby={undefined} className="fixed inset-y-0 right-0 z-[101] flex w-full max-w-md flex-col bg-white pt-[env(safe-area-inset-top)] shadow-2xl animate-in slide-in-from-right motion-reduce:animate-none">
+                    <div className="flex min-h-0 flex-1 flex-col">
                         {/* Header */}
                         <div className="flex items-center justify-between px-6 py-4 border-b">
                             <div className="flex items-center gap-2">
                                 <ShoppingBag className="h-5 w-5 text-primary" />
-                                <h2 className="text-xl font-heading font-bold text-navy uppercase tracking-tight">
+                                <Dialog.Title className="text-xl font-heading font-bold text-navy uppercase tracking-tight">
                                     {translate(isCheckout ? 'Solicitar Pedido' : `Tu Carrito (${totalItems})`)}
-                                </h2>
+                                </Dialog.Title>
                             </div>
                             <button
-                                onClick={() => setIsCartOpen(false)}
+                                onClick={closeDrawer}
                                 aria-label={translate("Cerrar carrito")}
-                                className="p-2 rounded-full hover:bg-gray-100 transition-colors"
+                                className="min-h-11 min-w-11 p-2 rounded-full hover:bg-gray-100 transition-colors"
                             >
                                 <X className="h-6 w-6 text-gray-500" />
                             </button>
@@ -119,7 +123,7 @@ export default function CartDrawer() {
                                     <h3 className="text-xl font-heading font-bold text-navy uppercase mb-2">{translate("Tu carrito está vacío")}</h3>
                                     <p className="text-gray-500 mb-8 max-w-[200px]">{translate("¡Añade algo de equipación para empezar!")}</p>
                                     <Button
-                                        onClick={() => setIsCartOpen(false)}
+                                        onClick={closeDrawer}
                                         className="bg-navy hover:bg-navy-light text-white font-heading font-bold uppercase px-8"
                                     >
                                         {translate("Seguir comprando")}</Button>
@@ -194,7 +198,7 @@ export default function CartDrawer() {
                                 <div className="space-y-6">
                                     {translate(cart.map((item) => (
                                         <div key={item.id} className="flex gap-4 items-center">
-                                            <div className="relative h-24 w-24 flex-shrink-0 rounded-2xl overflow-hidden bg-gray-100 border">
+                                            <div className="relative h-16 w-16 shrink-0 sm:h-24 sm:w-24 rounded-2xl overflow-hidden bg-gray-100 border">
                                                 <img
                                                     src={item.image_url || '/logo-academy.png'}
                                                     alt={translate(item.name)}
@@ -203,8 +207,8 @@ export default function CartDrawer() {
                                             </div>
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex justify-between mb-1">
-                                                    <h3 className="text-base font-heading font-bold text-navy uppercase truncate pr-4">{translate(item.name)}</h3>
-                                                    <span className="font-heading font-bold text-primary">{translate(item.price.toFixed(2))}{translate("€")}</span>
+                                                    <h3 className="text-base font-heading font-bold text-navy uppercase break-words pr-2">{translate(item.name)}</h3>
+                                                    <span className="shrink-0 font-heading font-bold text-primary">{translate(item.price.toFixed(2))}{translate("€")}</span>
                                                 </div>
                                                 <p className="mt-1 break-words text-sm text-slate-600">{translate(item.variant_type === 'color' ? 'Color' : 'Talla')}: {item.size}</p>
                                                 <div className="flex items-center gap-4 mt-3">
@@ -247,7 +251,7 @@ export default function CartDrawer() {
                         {cart.some(i => i.availableStock !== undefined && i.quantity > i.availableStock) && <p role="alert" className="mx-6 py-2 text-sm text-red-700">{translate("Hay opciones sin suficientes unidades. Reduce la cantidad o quita el artículo agotado.")}</p>}
                         {/* Footer / Checkout */}
                         {translate(cart.length > 0 && (
-                            <div className="bg-gray-50 px-6 py-6 border-t font-heading">
+                            <div className="bg-gray-50 px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t font-heading">
                                 {translate(!isCheckout ? (
                                     <>
                                         <div className="flex justify-between text-base font-bold text-navy mb-1 uppercase tracking-tight">
@@ -275,8 +279,8 @@ export default function CartDrawer() {
                             </div>
                         ))}
                     </div>
-                </div>
-            </div>
-        </div>
+                </Dialog.Content>
+            </Dialog.Portal>
+        </Dialog.Root>
     )
 }

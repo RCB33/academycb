@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Mail } from "lucide-react"
 import { SocialBrandIcon, instagramStyle, whatsappStyle, whatsappContactLink } from "./components/social-brand-icon"
 import MobileNavigation from "./components/mobile-navigation"
+import { CartSummaryButton } from '@/components/portal/cart-summary-button'
 import HeaderCart from "./components/header-cart"
 import CartDrawer from "./components/cart-drawer"
 import { getPublicSettings } from "@/lib/public-settings"
@@ -97,6 +98,7 @@ export default async function PublicLayout({
                             </MobileNavigation>
                         </div>
                     </div>
+                    <CartSummaryButton className="px-2 pb-2 lg:hidden" />
                 </header>
                 <main className="flex-1">
                     {translate(children)}

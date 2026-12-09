@@ -16,7 +16,8 @@ export default function HeaderCart() {
             aria-label={translate("Abrir carrito")}
             variant="ghost"
             size="icon"
-            className="relative hover:bg-white/10"
+            aria-haspopup="dialog"
+            className={`relative min-h-11 min-w-11 hover:bg-white/10 ${cartCount > 0 ? 'hidden lg:inline-flex' : ''}`}
             onClick={() => setIsCartOpen(true)}
         >
             <ShoppingBag className="h-6 w-6 text-white" />
