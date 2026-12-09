@@ -19,7 +19,9 @@ export function SectionAcceptanceForm({id,review,tournaments=[]}:{id:string;revi
     ...(review.kind==='event'?{deadline:String(fd.get('deadline')),selections:fd.getAll('selection').map(String)}:{}),
     ...(review.kind==='campus'?{campus_id:String(fd.get('campus_id'))}:{}),
     ...(review.kind==='travel'?{version:review.version,plan:review.plan,total_cents:Math.round((review.amount||0)*100)}:{})})
-   setMessage(result.error||result.message||'Plaza aceptada.');if(result.success){setDone(true);router.refresh()}
+   setMessage(review.kind === 'campus' && result.error?.startsWith('El correo ya tiene tutor, pero el nombre o teléfono no coincide')
+     ? 'El nombre o el teléfono difiere de la ficha del tutor. Abre «Revisar teléfono del tutor» en esta solicitud. Si difiere el nombre, pide a administración que compruebe la identidad.'
+     : result.error||result.message||'Plaza aceptada.');if(result.success){setDone(true);router.refresh()}
   }catch{setMessage('No se pudo completar. Recarga para comprobar el estado antes de reintentar.')}finally{setBusy(false)}
  }}><fieldset disabled={busy} className="space-y-3"><p className="text-sm">{review.breakdown}</p>
  {review.kind==='event'&&<><fieldset className="space-y-2"><legend className="font-semibold">Torneos que aceptas</legend>{tournaments.map(t=><label key={t.id} className="flex gap-2 text-sm"><input type="checkbox" name="selection" value={t.id} defaultChecked/>{t.name}</label>)}</fieldset><p className="text-xs">Si cambias la selección, revisa también el importe final y explica el ajuste.</p><label className="block text-sm font-bold">Fecha límite de transferencia<input type="date" name="deadline" required className={field}/></label></>}

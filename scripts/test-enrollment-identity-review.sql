@@ -173,4 +173,42 @@ do $$begin
  if has_function_privilege('anon','public.academy_request_review_context(uuid)','execute') or has_function_privilege('anon','public.accept_reviewed_academy_request(uuid,date,boolean,text)','execute') then raise exception 'Public review allowed';end if;
 end $$;
 reset role;
+create table profiles(id uuid primary key, role text);
+create table workers(user_id uuid, access_enabled boolean, access_sections text[]);
+\ir ../supabase/migrations/20261209210230_correct_campus_request_phone.sql
+
+do $$
+declare
+ actor uuid:=gen_random_uuid(); request_id uuid:=gen_random_uuid();
+ args_phone text:='611000001'; official text:='611000002';
+begin
+ insert into profiles values(actor,'section_manager');
+ insert into workers values(actor,true,array['campus']);
+ insert into guardians(full_name,email,phone) values('Tutor QA','familia@example.invalid',official);
+ insert into enrollment_requests(id,service,status,email,guardian_name,phone,campus_details,child_name,birth_date) values(request_id,'campus','new','FAMILIA@example.invalid','Tutor QA',args_phone,'{"quoted_amount":188}','Jugador QA','2018-01-01');
+ assert not has_function_privilege('authenticated','public.correct_campus_request_phone(uuid,uuid,text,text)','execute');
+ assert has_function_privilege('service_role','public.correct_campus_request_phone(uuid,uuid,text,text)','execute');
+ assert public.correct_campus_request_phone(gen_random_uuid(),request_id,args_phone,official)='denied';
+ update workers set access_sections=array['tournaments'];
+ assert public.correct_campus_request_phone(actor,request_id,args_phone,official)='denied';
+ update workers set access_sections=array['campus'];
+ assert public.correct_campus_request_phone(actor,request_id,args_phone,'---(----)')='invalid';
+ assert public.correct_campus_request_phone(actor,request_id,args_phone,'611000003')='review_guardian_phone';
+ update enrollment_requests set guardian_name='Otro tutor' where id=request_id;
+ assert public.correct_campus_request_phone(actor,request_id,args_phone,official)='review_identity';
+ update enrollment_requests set guardian_name='Tutor QA' where id=request_id;
+ insert into guardians(full_name,email,phone) values('Tutor QA','familia@example.invalid',official);
+ assert public.correct_campus_request_phone(actor,request_id,args_phone,official)='review_identity';
+ delete from guardians where ctid=(select ctid from guardians where email='familia@example.invalid' limit 1);
+ update enrollment_requests set service='academy' where id=request_id;
+ assert public.correct_campus_request_phone(actor,request_id,args_phone,official)='closed';
+ update enrollment_requests set service='campus',status='enrolled' where id=request_id;
+ assert public.correct_campus_request_phone(actor,request_id,args_phone,official)='closed';
+ update enrollment_requests set status='new' where id=request_id;
+ assert public.correct_campus_request_phone(actor,request_id,args_phone,'+34 611000002')='matched';
+ assert public.correct_campus_request_phone(actor,request_id,args_phone,official)='stale';
+ assert (select phone='+34 611000002' and campus_details->>'phone'=phone and campus_details->>'quoted_amount'='188'
+    and campus_details#>>'{phone_review,by}'=actor::text and status='new' from enrollment_requests where id=request_id);
+ assert (select phone=official from guardians where email='familia@example.invalid');
+end $$;
 rollback;

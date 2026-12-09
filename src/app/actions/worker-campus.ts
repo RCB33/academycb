@@ -18,3 +18,37 @@ export async function saveCampusRequestReview(input:z.infer<typeof ReviewSchema>
   return {success:true}
  }catch{return {error:'Tu acceso a Campus no está activo o no se pudo guardar. Recarga y comprueba tus permisos.'}}
 }
+
+const phoneReviewSchema = z.object({
+  id: z.string().uuid(),
+  expectedPhone: z.string().max(100).nullable(),
+  confirmedPhone: z.string().trim().regex(/^\+?[0-9 ()-]{9,20}$/),
+  verified: z.literal(true),
+})
+
+export async function correctCampusRequestPhone(input: unknown) {
+  const parsed = phoneReviewSchema.safeParse(input)
+  if (!parsed.success) return { error: 'Introduce el teléfono y confirma que lo has comprobado con la familia.' }
+  try {
+    const { user, admin } = await requireWorkerAccess('campus')
+    const { id, expectedPhone, confirmedPhone } = parsed.data
+    const { data, error } = await admin.rpc('correct_campus_request_phone', {
+      actor_input: user.id, request_input: id, expected_phone_input: expectedPhone, confirmed_phone_input: confirmedPhone,
+    })
+    if (error) return { error: 'No se pudo guardar la revisión del teléfono. Inténtalo de nuevo.' }
+    switch (data) {
+      case 'matched':
+        revalidatePath('/equipo/campus')
+        revalidatePath('/admin/campus/solicitudes')
+        return { success: true }
+      case 'stale': return { error: 'Otra persona ha cambiado la solicitud. Recarga antes de continuar.' }
+      case 'closed': return { error: 'La solicitud ya no está abierta para revisión.' }
+      case 'review_identity': return { error: 'Pide a administración que revise el nombre y el correo del tutor antes de aceptar.' }
+      case 'review_guardian_phone': return { error: 'El número confirmado difiere de la ficha del tutor. Pide a administración que compruebe el cambio con la familia y actualice la ficha en Jugadores → Editar tutor. Después vuelve a revisar esta solicitud.' }
+      case 'invalid': return { error: 'Revisa el formato del teléfono.' }
+      default: return { error: 'No se pudo autorizar la revisión de esta solicitud de Campus.' }
+    }
+  } catch {
+    return { error: 'No se pudo completar la revisión. Comprueba tu acceso a Campus.' }
+  }
+}
