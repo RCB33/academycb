@@ -211,4 +211,5 @@ begin
     and campus_details#>>'{phone_review,by}'=actor::text and status='new' from enrollment_requests where id=request_id);
  assert (select phone=official from guardians where email='familia@example.invalid');
 end $$;
+\ir test-section-activity-contacts.sql
 rollback;

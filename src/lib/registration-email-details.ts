@@ -14,7 +14,7 @@ export function familyAccessMessage(access?:string) {
  return `${link}\nLa plaza está aceptada. El equipo está revisando tu acceso familiar y te avisará cuando esté listo. Puedes contactar por WhatsApp para organizar el pago.`
 }
 export type RegistrationEmailDetails={welcome?:boolean;familyAccess?:string;subject:string;message:string;action?:{label:string;href:string}}
-export async function registrationEmailDetails(source:string,id:string,kind:string):Promise<RegistrationEmailDetails|null> {
+export async function registrationEmailDetails(source:string,id:string,kind:string,recipient?:string):Promise<RegistrationEmailDetails|null> {
   const db=createAdminClient()
   const contact='\n\nAcademy Costa Brava · costabravaacademy@gmail.com\nWhatsApp: https://wa.me/34691179600'
   const transfer=async(amount:number,name:string,label='Importe pendiente')=>{
@@ -37,8 +37,10 @@ export async function registrationEmailDetails(source:string,id:string,kind:stri
     return {welcome:true,familyAccess:p.onboarding?.access||'pending',subject:`¡Enhorabuena, ${child.full_name}! Tu plaza está aceptada`,message:`¡Bienvenidos a la familia Academy Costa Brava! ${child.full_name} ya tiene su plaza aceptada en Academia.\n\n${p.name}\n${groups}\nIncorporación: ${m.start_date}\nFin: ${m.end_date}\n${p.frequency==='mensual'?`Primera mensualidad: ${p.first_percent} % de la cuota.`:'Pago por periodo según el plan elegido.'}\n\n${m.history_review_required&&!m.history_reviewed_at?historyReviewMessage:due?academyPayment(due):'No consta un primer pago pendiente.'}\n\n${familyAccessMessage(p.onboarding?.access)}\n\nAceptar la plaza no acredita el pago.${contact}`}
   }
   if(source==='enrollment') {
-    const {data:r,error}=await db.from('enrollment_requests').select('service,child_name,activity_name,status,academy_details,campus_details,tournament_details').eq('id',id).single()
+    const {data:r,error}=await db.from('enrollment_requests').select('service,email,child_name,activity_name,status,academy_details,campus_details,tournament_details').eq('id',id).single()
     if(error||!r) throw new Error('Registration unavailable')
+    const separateContact=!!recipient&&r.service!=='academy'&&recipient.toLowerCase()!==r.email?.toLowerCase()
+    const accessText=(access?:string)=>separateContact?'El acceso al Portal Familias se gestiona con la cuenta del tutor.':familyAccessMessage(access)
     if(r.service==='tournament' && r.tournament_details) {
       const d=travelTournamentDetailsSchema.parse(r.tournament_details)
       const summary=travelTournamentSummary(d)
@@ -51,7 +53,7 @@ export async function registrationEmailDetails(source:string,id:string,kind:stri
       if(paymentError||!receipt) throw new Error('Tournament payment unavailable')
       const due=receiptBalance(receipt).remaining
       const payment=due?`El pago se realiza exclusivamente por transferencia bancaria.\n${await transfer(due,r.child_name,'Saldo pendiente total del torneo')}\nEste saldo se abona en las cuotas del plan elegido, no todo de una vez. Utiliza estos datos bancarios para cada transferencia e indica el nombre del jugador y la referencia. Las fechas de las cuotas se coordinan con el responsable de Torneos. No hay cargos automáticos. No repitas una transferencia que ya hayas realizado.`:'No consta un pago pendiente para esta inscripción. No repitas transferencias ya realizadas.'
-      return {welcome:true,familyAccess:access,subject:`¡Enhorabuena, ${r.child_name}! Plaza aceptada en ${d.tournament.title}`,message:`¡Bienvenidos a Academy Costa Brava! La plaza de ${r.child_name} en ${d.tournament.title} está aceptada.\n\n${summary}\n\n${payment}\n\n${familyAccessMessage(access)}\n\nTu plaza ya está aceptada. Academy registrará los pagos después de comprobarlos en el banco.${contact}`}
+      return {welcome:true,familyAccess:separateContact?undefined:access,subject:`¡Enhorabuena, ${r.child_name}! Plaza aceptada en ${d.tournament.title}`,message:`¡Bienvenidos a Academy Costa Brava! La plaza de ${r.child_name} en ${d.tournament.title} está aceptada.\n\n${summary}\n\n${payment}\n\n${accessText(access)}\n\nTu plaza ya está aceptada. Academy registrará los pagos después de comprobarlos en el banco.${contact}`}
     }
     const a=r.academy_details
     const methods = paymentChoicesText(requestedPaymentChoices(r))
@@ -117,7 +119,7 @@ export async function registrationEmailDetails(source:string,id:string,kind:stri
       const p=r.campus_details?.program_snapshot
       if(p) detail+=`\n${r.campus_details.schedule} · ${r.campus_details.location}\n${p.weeks.filter((w:{id:string})=>r.campus_details.weeks.includes(w.id)).map((w:{label:string})=>w.label).join('\n')}\nModalidad: ${r.campus_details.role}`
     } else return null
-    return {welcome:true,familyAccess:a?.onboarding?.access||r.campus_details?.onboarding?.access||'pending',action,subject:`¡Enhorabuena, ${r.child_name}! Tu plaza está aceptada`,message:`¡Bienvenidos a la familia Academy Costa Brava! ${r.child_name} ya tiene su plaza aceptada en ${r.service==='academy'?'Academia':r.activity_name}.\n\n${detail}\n\n${payment}\n\n${familyAccessMessage(a?.onboarding?.access||r.campus_details?.onboarding?.access)}\n\nAceptar la plaza no acredita el pago.${contact}`}
+    return {welcome:true,familyAccess:separateContact?undefined:a?.onboarding?.access||r.campus_details?.onboarding?.access||'pending',action,subject:`¡Enhorabuena, ${r.child_name}! Tu plaza está aceptada`,message:`¡Bienvenidos a la familia Academy Costa Brava! ${r.child_name} ya tiene su plaza aceptada en ${r.service==='academy'?'Academia':r.activity_name}.\n\n${detail}\n\n${payment}\n\n${accessText(a?.onboarding?.access||r.campus_details?.onboarding?.access)}\n\nAceptar la plaza no acredita el pago.${contact}`}
   }
   if(source==='event'&&kind==='received') {
     const {data:r,error}=await db.from('event_registrations').select('details,tournaments,quoted_amount').eq('id',id).single()

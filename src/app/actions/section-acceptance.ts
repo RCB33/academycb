@@ -6,8 +6,29 @@ import { requireWorkerAccess } from '@/lib/worker-access'
 import { onboardAcceptedFamily } from '@/lib/enrollment-onboarding'
 import { deliverRegistrationEmails } from '@/lib/registration-email'
 
+import type { ContactContext } from '@/lib/section-contact-types'
+
+const kind = z.enum(['event','campus','travel'])
+const email = z.string().trim().email().max(254).toLowerCase()
+const phone = z.string().trim().min(6).max(25)
+const contacts = z.object({
+  revision:z.string().length(32), confirmed:z.literal(true), otherFamily:z.boolean(),
+  name:z.string().trim().min(2).max(150), email,email2:z.union([email,z.literal('')]),
+  phone,phone2:z.union([phone,z.literal('')]),
+})
+
+export async function getSectionContacts(section:unknown, request:unknown):Promise<{context?:ContactContext;error?:string}> {
+  try {
+    const k=kind.parse(section), id=z.string().uuid().parse(request)
+    const {user,admin}=await requireWorkerAccess(k==='campus'?'campus':'tournaments')
+    const {data,error}=await admin.rpc('section_contact_context',{actor_input:user.id,kind_input:k,request_input:id})
+    if(error) throw new Error(error.message)
+    return {context:data}
+  } catch(e) { return {error:e instanceof Error?e.message:'No se pudieron leer los contactos.'} }
+}
+
 const schema = z.object({
-  id:z.string().uuid(),kind:z.enum(['event','campus','travel']),
+  id:z.string().uuid(),kind,contacts,
   amount:z.number().finite().min(0).max(10000),expected_amount:z.number().nullable(),
   reviewed:z.literal(true),note:z.string().trim().max(1500),
   campus_id:z.string().uuid().optional(),deadline:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -19,16 +40,20 @@ export async function acceptSectionRegistration(input:unknown) {
   try {
     const value=schema.parse(input)
     const {user,admin}=await requireWorkerAccess(value.kind==='campus'?'campus':'tournaments')
-    const {data:childId,error}=await admin.rpc('accept_section_registration',{
+    const {data:approval,error}=await admin.rpc('accept_section_with_contacts',{
       actor_input:user.id,kind_input:value.kind,request_input:value.id,review_input:value,
     })
     if(error) throw new Error(error.message)
+    if(approval?.already_accepted) return {success:true,message:'La plaza ya estaba aceptada. Se conservan los contactos y el envío anteriores.'}
+    const childId=approval.child
     accepted=true
     let notice=''
     if(value.kind!=='event') {
       const {data:r,error:readError}=await admin.from('enrollment_requests').select('email,campus_details,tournament_details').eq('id',value.id).single()
       if(readError||!r) throw new Error('No se pudo revisar el acceso familiar.')
-      const access=await onboardAcceptedFamily(childId,r.email)
+      const access=r.email.trim().toLowerCase()===value.contacts.email
+        ?await onboardAcceptedFamily(childId,r.email)
+        :{status:'needs_review',error:'La confirmación se ha solicitado al correo 1. Se conserva el acceso habitual del tutor.'}
       const column=value.kind==='campus'?'campus_details':'tournament_details'
       const {error:saveError}=await admin.from('enrollment_requests').update({[column]:{...(r[column]||{}),onboarding:{access:access.status||'needs_review'}}}).eq('id',value.id)
       if(saveError) throw new Error('No se pudo guardar el estado del acceso familiar.')

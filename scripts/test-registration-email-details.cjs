@@ -104,6 +104,11 @@ function load(file) {
   rows.campus_request_links = { enrollment_id: 'campus-test' }
   rows.payments = [{ amount: 197, status: 'pending', manual_receipt_allocations: [{ amount: 100, voided_at: null }] }]
   assert.match((await details('enrollment', 'test-request', 'reviewed')).message, /Importe pendiente: 97\.00 €/)
+  rows.enrollment_requests.email='titular@example.invalid'
+  const alternate=await details('enrollment','test-request','reviewed','actividad@example.invalid')
+  assert.equal(alternate.familyAccess,undefined)
+  assert.match(alternate.message,/cuenta del tutor/)
+  assert.doesNotMatch(alternate.message,/código de bienvenida|este mismo email/)
   rows.enrollment_requests.campus_details = { payment_choice:'cash' }
   result = await details('enrollment','test-request','reviewed')
   assert.match(result.message,/Campus: efectivo/)
