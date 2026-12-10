@@ -76,7 +76,7 @@ export function academyQuote(plan:AcademyPlan,startDate:string,plus:boolean,equi
   }
   return {percent,first_month,monthly_price:plan.price,enrollment_fee:plan.enrollment_fee,plus:plus?50:0,equipment:equipmentPrice,first_total:Math.round((first_month+plan.enrollment_fee+(plus?50:0)+equipmentPrice)*100)/100,remaining,season_end:plan.season_end,payment_day:1,follow_up_day:5}
 }
-export function offerCampusPrice(weeks:readonly string[],program:CampusProgram) {
+export function offerCampusPrice(weeks:readonly string[],program:Pick<CampusProgram,'weeks'|'pack_price'>) {
   if(!weeks.length||new Set(weeks).size!==weeks.length||weeks.some(id=>!program.weeks.some(w=>w.id===id))) throw new Error('Selecciona semanas disponibles.')
   return weeks.length===program.weeks.length?program.pack_price:Math.round(program.weeks.filter(w=>weeks.includes(w.id)).reduce((n,w)=>n+w.price,0)*100)/100
 }

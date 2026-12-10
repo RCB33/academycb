@@ -3,6 +3,7 @@ export type SectionAcceptance = {
   status: string
   amount: number | null
   breakdown: string
+  weekRevision?: number
   campusId?: string
   campuses?: {id:string;name:string}[]
   version?: string

@@ -52,3 +52,35 @@ export async function correctCampusRequestPhone(input: unknown) {
     return { error: 'No se pudo completar la revisión. Comprueba tu acceso a Campus.' }
   }
 }
+
+const weekEdit = z.object({
+  id: z.string().uuid(), revision: z.number().int().nonnegative(),
+  weeks: z.array(z.enum(['1', '2', '3'])).min(1).max(3),
+  size: z.string().trim().max(40),
+})
+
+export async function changeCampusWeeks(input: unknown) {
+  const parsed = weekEdit.safeParse(input)
+  if (!parsed.success) return { error: 'Revisa las semanas seleccionadas y la talla.' }
+  try {
+    const { user, admin } = await requireWorkerAccess('campus')
+    const { id, revision, weeks, size } = parsed.data
+    const { data, error } = await admin.rpc('edit_pending_campus_weeks', {
+      actor_input: user.id, request_input: id, weeks_input: weeks, size_input: size, revision_input: revision,
+    })
+    if (error) return { error: 'No se pudo guardar. Recarga para comprobar las semanas.' }
+    if (data === 'saved') {
+      revalidatePath('/equipo/campus')
+      revalidatePath('/admin/campus/solicitudes')
+      return { success: true }
+    }
+    const messages: Record<string, string> = {
+      closed: 'La solicitud ya está cerrada.', stale: 'Otra persona ha cambiado las semanas. Recarga la solicitud.',
+      size: 'Indica la talla de sudadera del pack completo.', invalid: 'Elige semanas disponibles de esta edición.',
+      no_program: 'Esta solicitud necesita una edición con tarifas configuradas.',
+    }
+    return { error: messages[String(data)] || 'No tienes permiso para modificar esta solicitud.' }
+  } catch {
+    return { error: 'Comprueba tu acceso a la sección de Campus.' }
+  }
+}

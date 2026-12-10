@@ -31,6 +31,7 @@ const schema = z.object({
   id:z.string().uuid(),kind,contacts,
   amount:z.number().finite().min(0).max(10000),expected_amount:z.number().nullable(),
   reviewed:z.literal(true),note:z.string().trim().max(1500),
+  week_revision:z.number().int().nonnegative().optional(),
   campus_id:z.string().uuid().optional(),deadline:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   selections:z.array(z.string().max(100)).min(1).max(3).optional(),
   version:z.string().length(64).optional(),total_cents:z.number().int().positive().optional(),plan:z.enum(['monthly','two']).optional(),
@@ -40,9 +41,9 @@ export async function acceptSectionRegistration(input:unknown) {
   try {
     const value=schema.parse(input)
     const {user,admin}=await requireWorkerAccess(value.kind==='campus'?'campus':'tournaments')
-    const {data:approval,error}=await admin.rpc('accept_section_with_contacts',{
-      actor_input:user.id,kind_input:value.kind,request_input:value.id,review_input:value,
-    })
+    const {data:approval,error}=value.kind==='campus'
+      ? await admin.rpc('accept_campus_week_revision',{actor_input:user.id,request_input:value.id,review_input:value})
+      : await admin.rpc('accept_section_with_contacts',{actor_input:user.id,kind_input:value.kind,request_input:value.id,review_input:value})
     if(error) throw new Error(error.message)
     if(approval?.already_accepted) return {success:true,message:'La plaza ya estaba aceptada. Se conservan los contactos y el envío anteriores.'}
     const childId=approval.child

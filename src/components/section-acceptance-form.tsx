@@ -31,7 +31,7 @@ export function SectionAcceptanceForm({id,review,tournaments=[]}:{id:string;revi
   try{const result=await acceptSectionRegistration({id,kind:review.kind,amount:Number(amount),expected_amount:review.amount,reviewed:fd.get('reviewed')==='on',
     contacts:{name:fd.get('name'),email:fd.get('email'),email2:fd.get('email2'),phone:fd.get('phone'),phone2:fd.get('phone2'),confirmed:fd.get('contactConfirmed')==='on',otherFamily:fd.get('otherFamily')==='on',revision:fd.get('contactRevision')},note:String(fd.get('note')||''),
     ...(review.kind==='event'?{deadline:String(fd.get('deadline')),selections:fd.getAll('selection').map(String)}:{}),
-    ...(review.kind==='campus'?{campus_id:String(fd.get('campus_id'))}:{}),
+    ...(review.kind==='campus'?{campus_id:String(fd.get('campus_id')),week_revision:review.weekRevision}:{}),
     ...(review.kind==='travel'?{version:review.version,plan:review.plan,total_cents:Math.round((review.amount||0)*100)}:{})})
    setMessage(result.error||result.message||'Plaza aceptada.');if(result.success){setDone(true);setContext(undefined);router.refresh()}
   }catch{setMessage('No se pudo completar. Recarga para comprobar el estado antes de reintentar.')}finally{setBusy(false)}
