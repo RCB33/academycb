@@ -56,7 +56,9 @@ export async function acceptSectionRegistration(input:unknown) {
         ?await onboardAcceptedFamily(childId,r.email)
         :{status:'needs_review',error:'La confirmación se ha solicitado al correo 1. Se conserva el acceso habitual del tutor.'}
       const column=value.kind==='campus'?'campus_details':'tournament_details'
-      const {error:saveError}=await admin.from('enrollment_requests').update({[column]:{...(r[column]||{}),onboarding:{access:access.status||'needs_review'}}}).eq('id',value.id)
+      const {error:saveError}=value.kind==='campus'
+        ?await admin.rpc('set_campus_onboarding',{request_input:value.id,access_input:access.status||'needs_review'})
+        :await admin.from('enrollment_requests').update({[column]:{...(r[column]||{}),onboarding:{access:access.status||'needs_review'}}}).eq('id',value.id)
       if(saveError) throw new Error('No se pudo guardar el estado del acceso familiar.')
       notice=access.error||''
     }

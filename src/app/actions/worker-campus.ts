@@ -84,3 +84,44 @@ export async function changeCampusWeeks(input: unknown) {
     return { error: 'Comprueba tu acceso a la sección de Campus.' }
   }
 }
+
+const shortText = z.string().trim().max(150)
+const phone = z.string().trim().regex(/^\+?[0-9 ()-]{9,20}$/)
+const detailChanges = z.object({
+  child_name: shortText.min(2).max(120), birth_date: z.iso.date(),
+  guardian_name: shortText.min(2).max(120), email: z.email().max(200).toLowerCase(), phone,
+  emergency_contact: shortText.min(2), emergency_phone: phone,
+  team: shortText, role: z.enum(['Jugador de campo','Portero']), size: shortText.max(40),
+  allergies: z.string().trim().max(1000), preferences: z.string().trim().max(1000),
+  reason: shortText, expectations: z.string().trim().max(1000), sibling: z.boolean(), sibling_name: shortText.max(120),
+  payment_choice: z.enum(['transfer','cash']), weeks: weekEdit.shape.weeks,
+  campus_id: z.uuid(), offer_version: z.string().max(48),
+}).partial().strict()
+const editRegistration = z.object({ id:z.uuid(), revision:z.number().int().nonnegative(), enrolled:z.boolean(), changes:detailChanges })
+export async function saveCampusRegistration(input: unknown) {
+  const parsed = editRegistration.safeParse(input)
+  if (!parsed.success) return { error: 'Comprueba los campos modificados, especialmente el correo, la fecha y el teléfono.' }
+  try {
+    const { user, admin } = await requireWorkerAccess('campus')
+    const { id, revision, enrolled, changes } = parsed.data
+    const { data, error } = await admin.rpc('edit_campus_registration', {
+      actor_input:user.id, request_input:id, revision_input:revision, enrolled_input:enrolled, changes,
+    })
+    if (error) return { error:'No se pudo guardar la inscripción. Recarga para comprobar su estado.' }
+    if (data !== 'saved') {
+      const messages: Record<string,string> = {
+        closed:'Esta inscripción está cerrada o cancelada.',
+        stale:'La inscripción o la oferta ha cambiado. Recarga antes de guardar.',
+        identity:'Comprueba el jugador y la familia vinculados. Puedes revisar el contacto para la actividad al aceptar.',
+        edition:'Elige una edición disponible y sus semanas.', birth:'La fecha de nacimiento debe corresponder a las edades de esta edición.',
+        duplicate:'Este jugador ya tiene una solicitud en la edición elegida.',
+        size:'Indica la talla de la sudadera para el pack completo.', invalid:'Revisa los datos modificados.',
+      }
+      return {error:messages[String(data)] || 'Tu cuenta necesita permiso de gestión de Campus.'}
+    }
+    for (const path of ['/equipo/campus','/admin/campus/solicitudes','/portal/actividades']) revalidatePath(path)
+    return {success:true}
+  } catch {
+    return {error:'No se pudo guardar. Comprueba tu acceso a Campus.'}
+  }
+}
