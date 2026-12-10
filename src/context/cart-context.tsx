@@ -61,7 +61,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (!item || (quantity > item.quantity && quantity > Math.min(item.availableStock ?? 0, 20))) return
     const next = itemsRef.current.map(i => i.id === id ? { ...i, quantity } : i); itemsRef.current = next; setItems(next)
   }
-  function clearCart() { itemsRef.current = []; setItems([]) }
+  function clearCart() {
+    itemsRef.current = []
+    try { localStorage.removeItem('academy_cart') } catch { /* Storage is optional. */ }
+    setItems([])
+  }
   return <CartContext.Provider value={{ items, addToCart, removeFromCart, updateQuantity, clearCart, isCartOpen, setIsCartOpen, refreshAvailability, stockChecking, cartTotal: items.reduce((n,i) => n + i.price * i.quantity, 0), cartCount: items.reduce((n,i) => n + i.quantity, 0) }}>{children}</CartContext.Provider>
 }
 export function useCart() { const value = useContext(CartContext); if (!value) throw new Error('CartProvider missing'); return value }

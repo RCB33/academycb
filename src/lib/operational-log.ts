@@ -23,7 +23,7 @@ const levels = {
     'stripe.configuration_failed': 'error',
     'stripe.confirmation_failed': 'error',
 } as const
-const sources = ['portal','registration','billing','stripe','admin','public','other','email','invoice','subscription','contract','probe'] as const
+const sources = ['portal','registration','billing','stripe','admin','public','other','email','invoice','subscription','contract','probe','shop'] as const
 type Source = typeof sources[number]
 export function operationalLog(event: keyof typeof levels, details: { source?: Source; status?: number; digest?: string } = {}) {
     try {

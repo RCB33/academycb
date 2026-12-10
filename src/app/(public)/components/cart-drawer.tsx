@@ -9,8 +9,9 @@ import { X, ShoppingBag, Trash2, Plus, Minus, ClipboardCheck, Loader2 } from "lu
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { submitOrderJson } from "@/app/actions/shop"
+import { payForCart, storeCardMode } from "@/app/actions/store-payment"
 import { toast } from "sonner"
 import Link from "next/link"
 
@@ -38,6 +39,14 @@ export default function CartDrawer() {
         phone: ''
     })
 
+    const [cardMode,setCardMode] = useState<'test'|'live'|null|undefined>(undefined)
+    useEffect(() => {
+        if (!isCartOpen) return
+        let current = true
+        setCardMode(undefined)
+        storeCardMode().then(mode=>{if(current)setCardMode(mode)}).catch(()=>{if(current)setCardMode(null)})
+        return () => {current=false}
+    }, [isCartOpen])
     const viewOnly = useViewOnly()
     if (viewOnly || !isCartOpen) return null
 
@@ -61,7 +70,7 @@ export default function CartDrawer() {
             if (!retry && !await refreshAvailability()) return
             const requestKey = retry ? previous.key! : crypto.randomUUID()
             sessionStorage.setItem('academy_order_attempt', JSON.stringify({ digest, key: requestKey }))
-            const result = await submitOrderJson({
+            const result = await (cardMode ? payForCart : submitOrderJson)({
                 request_key: requestKey,
                 customer_name: formData.name,
                 customer_email: formData.email,
@@ -75,7 +84,12 @@ export default function CartDrawer() {
 
             if (result.success) {
                 sessionStorage.removeItem('academy_order_attempt')
-                toast.success(`${translate("Solicitud de pedido recibida")} · ${String(result.orderId).slice(0,8).toUpperCase()}`)
+                if ('url' in result && typeof result.url==='string') {
+                    clearCart()
+                    window.location.assign(result.url)
+                    return
+                }
+                toast.success(`${translate("Solicitud de pedido recibida")} · ${String('orderId' in result ? result.orderId : '').slice(0,8).toUpperCase()}`)
                 clearCart()
                 setIsCartOpen(false)
                 setIsCheckout(false)
@@ -101,7 +115,7 @@ export default function CartDrawer() {
                             <div className="flex items-center gap-2">
                                 <ShoppingBag className="h-5 w-5 text-primary" />
                                 <Dialog.Title className="text-xl font-heading font-bold text-navy uppercase tracking-tight">
-                                    {translate(isCheckout ? 'Solicitar Pedido' : `Tu Carrito (${totalItems})`)}
+                                    {translate(isCheckout ? 'Revisar pedido' : `Tu Carrito (${totalItems})`)}
                                 </Dialog.Title>
                             </div>
                             <button
@@ -258,22 +272,22 @@ export default function CartDrawer() {
                                             <span>{translate("Subtotal")}</span>
                                             <span>{translate(totalPrice.toFixed(2))}{translate("€")}</span>
                                         </div>
-                                        <p className="text-sm text-gray-500 mb-6 font-sans">{translate("Al enviar se reservarán las unidades disponibles. La academia coordinará la entrega y el pago; enviar el pedido no realiza ningún cargo.")}</p>
+                                        <p className="text-sm text-gray-500 mb-6 font-sans">{translate(cardMode ? "Elige tus prendas y paga con tarjeta en Stripe. Recibirás por correo el detalle del pedido." : "Al enviar se reservarán las unidades disponibles. La academia coordinará la entrega y el pago; enviar el pedido no realiza ningún cargo.")}</p>
                                         <Button
                                             onClick={async () => { if (await refreshAvailability() || sessionStorage.getItem('academy_order_attempt')) { setOrderError(''); setIsCheckout(true) } }}
                                             disabled={stockChecking || loading}
                                             className="w-full h-14 bg-navy hover:bg-navy-light text-white font-bold uppercase tracking-wider rounded-2xl shadow-xl flex items-center justify-center gap-3"
                                         >
-                                            <ClipboardCheck className="h-5 w-5" /> {translate(" Solicitar pedido")}</Button>
+                                            <ClipboardCheck className="h-5 w-5" /> {translate("Revisar pedido")}</Button>
                                     </>
                                 ) : (
                                     <Button
                                         form="checkout-form"
                                         type="submit"
-                                        disabled={loading || stockChecking}
+                                        disabled={loading || stockChecking || cardMode===undefined}
                                         className="w-full h-14 bg-primary hover:bg-primary-dark text-white font-bold uppercase tracking-wider rounded-2xl shadow-xl flex items-center justify-center gap-3"
                                     >
-                                        {translate(loading || stockChecking ? <Loader2 className="h-5 w-5 animate-spin" /> : "Enviar solicitud")}
+                                        {translate(loading || stockChecking ? <Loader2 className="h-5 w-5 animate-spin" /> : cardMode ? (cardMode==='test' ? "Probar pago con tarjeta" : "Pagar con tarjeta") : "Enviar solicitud")}
                                     </Button>
                                 ))}
                             </div>

@@ -1,3 +1,4 @@
+import { confirmStoreEvent } from '@/lib/store-checkout'
 import { operationalLog } from '@/lib/operational-log'
 import type Stripe from 'stripe'
 import { configuredStripe, verifyPaymentWebhook } from '@/lib/stripe-payments'
@@ -54,6 +55,10 @@ export async function POST(request: Request) {
     const session = event.data.object as Stripe.Checkout.Session
     // Metadata routes each signed event to its own persisted ledger.
     const purpose = session.metadata?.purpose
+    if (purpose === 'academy_store') {
+        try { await confirmStoreEvent(event,session); return Response.json({received:true}) }
+        catch { operationalLog('stripe.confirmation_failed',{source:'shop',status:500}); return Response.json({error:'Store confirmation pending; retry'},{status:500}) }
+    }
     if (purpose === 'academy_billing_request') {
         try { await fulfillBillingCheckout(session,event.type); return Response.json({ received: true }) }
         catch { operationalLog('stripe.confirmation_failed',{source:'billing',status:500}); return Response.json({ error: 'Billing confirmation pending; retry' }, { status: 500 }) }

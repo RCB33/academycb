@@ -1,0 +1,32 @@
+begin;
+do $$
+declare sku uuid:=gen_random_uuid(); o uuid; link uuid; a uuid; duplicate uuid; t uuid; lines jsonb;
+begin
+ insert into public.store_products(id,name,description,price,stock_by_size,is_active) values(sku,'Prenda QA','Fixture',20,'{"M":4}',true);
+ lines:=jsonb_build_array(jsonb_build_object('product_id',sku,'size','M','quantity',2));
+ execute 'set local role anon';
+ o:=public.place_store_order('Comprador QA','store@example.invalid','600000000',lines,gen_random_uuid());
+ assert not has_function_privilege('anon','public.prepare_store_checkout(uuid,uuid,text,text,boolean)','EXECUTE');
+ assert not has_table_privilege('authenticated','public.store_payment_links','SELECT');
+ execute 'set local role service_role';
+ link:=(public.prepare_store_checkout(o,null,'live','https://www.academycostabrava.com',false)->>'token')::uuid;
+ assert not exists(select 1 from public.receipt_checkout_attempts where shop_order_id=o);
+ begin perform public.prepare_store_checkout(o,gen_random_uuid(),'live','https://www.academycostabrava.com',true);
+  raise exception 'Wrong token accepted';exception when others then assert sqlerrm='Invalid link';end;
+ t:=(public.prepare_store_checkout(o,link,'test','https://test.example.invalid',true)#>>'{attempt,id}')::uuid;
+ perform public.confirm_store_checkout('evt-qa-'||t,'checkout.session.completed',t,'cs-qa-'||t,false,4000,'eur','paid','pi-qa-'||t);
+ assert exists(select 1 from public.payments where type='shop' and ref_id=o and status='pending');
+ update public.orders set status='completed' where id=o;
+ a:=(public.prepare_store_checkout(o,link,'live','https://www.academycostabrava.com',true)#>>'{attempt,id}')::uuid;
+ duplicate:=(public.prepare_store_checkout(o,link,'live','https://www.academycostabrava.com',true)#>>'{attempt,id}')::uuid;
+ assert a=duplicate;
+ begin perform public.confirm_store_checkout('evt-qa-'||a,'checkout.session.completed',a,'cs-qa-'||a,true,1,'eur','paid','pi-qa-'||a);
+  raise exception 'Wrong amount accepted';exception when others then assert sqlerrm='Session mismatch';end;
+ assert public.confirm_store_checkout('evt-qa-'||a,'checkout.session.completed',a,'cs-qa-'||a,true,4000,'eur','paid','pi-qa-'||a)=o;
+ assert public.confirm_store_checkout('evt-qa-'||a,'checkout.session.completed',a,'cs-qa-'||a,true,4000,'eur','paid','pi-qa-'||a)=o;
+ assert exists(select 1 from public.payments where type='shop' and ref_id=o and status='paid' and method='stripe' and amount=40);
+ assert exists(select 1 from public.orders where id=o and status='completed' and payment_method='stripe');
+ begin perform public.prepare_store_checkout(o,null,'live','https://www.academycostabrava.com',false);raise exception 'Paid order reopened';
+ exception when others then assert sqlerrm='Order not payable';end;
+end $$;
+rollback;

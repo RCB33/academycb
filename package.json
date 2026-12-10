@@ -25,7 +25,7 @@
     "test:request-completion": "node scripts/test-academy-request-completion.cjs",
     "test:family-billing": "node scripts/test-family-billing-stripe.cjs && node scripts/test-family-billing-email.cjs",
     "test:enrollment-history": "node scripts/test-retrospective-enrollment.cjs && node scripts/test-accepted-subscription.cjs && node scripts/test-registration-email-details.cjs && node scripts/test-family-payments-overview.cjs && node scripts/test-karen-reminders.cjs",
-    "test:store": "node scripts/test-store-inventory.cjs",
+    "test:store": "node scripts/test-store-inventory.cjs && node scripts/test-store-card-checkout.cjs",
     "test:parent-monthly": "node scripts/test-parent-monthly-card.cjs && node scripts/test-parent-monthly-service.cjs && node scripts/test-family-billing-stripe.cjs",
     "test:worker-sections": "node scripts/test-worker-sections.cjs && node scripts/test-worker-campus.cjs",
     "test:player-payments": "node scripts/test-monthly-payment-status.cjs && node scripts/test-player-monthly-payments.cjs && node scripts/test-monthly-collection-dialog.cjs && node scripts/test-player-payment-summary.cjs"

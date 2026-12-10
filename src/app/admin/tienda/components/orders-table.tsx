@@ -7,9 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog'
 import { manageStoreOrder } from '@/app/actions/admin-shop'
+import { emailStorePaymentLink } from '@/app/actions/store-payment'
 import { toast } from 'sonner'
 
-type Order = { id: string; customer_name: string; customer_email: string; customer_phone: string; total_amount: number; status: string; created_at: string; order_items: { id: string; product_name: string; size: string; variant_type?: 'size' | 'color'; quantity: number; price: number }[] }
+type Order = { payable:boolean; receiptPaid:boolean; id: string; customer_name: string; customer_email: string; customer_phone: string; total_amount: number; status: string; created_at: string; order_items: { id: string; product_name: string; size: string; variant_type?: 'size' | 'color'; quantity: number; price: number }[] }
 const labels: Record<string,string> = { pending: 'Pendiente', paid: 'Pagado', shipped: 'Enviado', completed: 'Entregado', cancelled: 'Cancelado' }
 export function OrdersTable({ orders }: { orders: Order[] }) {
   const [search, setSearch] = useState(''), [status, setStatus] = useState(''), [busy, setBusy] = useState(false)
@@ -21,6 +22,13 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
     catch { toast.error('No se pudo confirmar el cambio. Recarga los pedidos antes de reintentar.') }
     finally { setBusy(false) }
   }
+  async function sendLink(order:Order) {
+    if(!confirm(`¿Enviar el enlace de pago de este pedido a ${order.customer_email}?`))return
+    setBusy(true)
+    try {const result=await emailStorePaymentLink(order.id);if(result.success)toast.success('Correo de pago enviado.');else toast.error(result.error);router.refresh()}
+    catch {toast.error('No se ha podido confirmar el envío del correo.')}
+    finally {setBusy(false)}
+  }
   const visible = orders.filter(o => (!status || o.status === status) && `${o.id} ${o.customer_name} ${o.customer_email}`.toLowerCase().includes(search.toLowerCase()))
   return <div className="space-y-4"><div className="flex flex-wrap gap-3"><Input aria-label="Buscar pedido" placeholder="Nombre, correo o referencia…" value={search} onChange={e => setSearch(e.target.value)} className="max-w-sm bg-white" /><select aria-label="Estado del pedido" value={status} onChange={e => setStatus(e.target.value)} className="min-h-11 rounded-lg border bg-white px-3"><option value="">Todos los estados</option>{Object.entries(labels).map(([key,label]) => <option value={key} key={key}>{label}</option>)}</select></div>
     <p className="text-sm text-slate-600">El pedido reserva las prendas. La entrega y el cobro se registran por separado. <Link href="/admin/finanzas" className="font-semibold underline">Ir a cobros y finanzas</Link></p>
@@ -30,6 +38,7 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
         <p className="text-sm text-slate-600">Consulta los cobros en Finanzas. Marcar la entrega no acredita un pago.</p>
         <div className="flex flex-wrap gap-3">{['pending','paid','shipped'].includes(order.status) && <Button disabled={busy} onClick={() => change(order,'completed')}>Marcar entregado</Button>}{order.status === 'pending' && <Button variant="outline" disabled={busy} onClick={() => change(order,'cancelled')}>Cancelar y devolver stock</Button>}</div>
       </DialogContent></Dialog></div>
+      {order.payable?<Button disabled={busy} onClick={()=>sendLink(order)}>Enviar enlace de pago</Button>:order.receiptPaid?<p className="text-sm text-emerald-700">Pago recibido</p>:order.status!=='cancelled'&&<Link href="/admin/finanzas" className="text-sm underline">Revisar recibo en Finanzas</Link>}
     </article>)}</div>{!visible.length && <p className="rounded-xl border border-dashed p-8 text-center text-slate-500">No hay pedidos con estos filtros.</p>}
   </div>
 }

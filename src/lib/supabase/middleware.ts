@@ -33,6 +33,7 @@ const PUBLIC_ROUTES = [
 
 // Prefixes that are always public
 const PUBLIC_PREFIXES = [
+  '/pago/tienda/',
   '/player/public/',
   '/torneos/',
   '/api/',
