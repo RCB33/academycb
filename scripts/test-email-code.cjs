@@ -92,6 +92,14 @@ const password = { action: 'password', password: 'A-new-test-password-99', confi
     const get = await route.GET(new NextRequest(origin + '/api/auth/email-code', { headers: { cookie: `${crypto.setupCookie}=${cookie}` } }))
     assert.match(get.headers.get('cache-control'), /no-store/)
     assert.deepEqual(await get.json(), { step: 'password', email: user.email })
+    used = false
+    const signup = await route.POST(request({ ...verify, type: 'signup' }))
+    const signupCookie = signup.cookies.get(crypto.setupCookie).value
+    assert.equal(crypto.openPasswordSetup(signupCookie).signup, true)
+    assert.deepEqual(await (await route.POST(request({ ...password, next: '/torneos/winter-cup/inscripcion' }, signupCookie))).json(),
+        { success: true, next: '/inscripcion/estado?continuar=%2Ftorneos%2Fwinter-cup%2Finscripcion' })
+    assert.deepEqual(await (await route.POST(request({ ...password, next: '//external.invalid' }, signupCookie))).json(),
+        { success: true, next: '/inscripcion/estado' })
     const { renderCommunicationEmail } = load('src/lib/communication-email.ts')
     const html = renderCommunicationEmail('Welcome', 'Accepted', undefined, { email: '<script>@example.com', status: 'invited' })
     assert.match(html, /código de bienvenida/); assert.match(html, /Crea tu contraseña personal/)

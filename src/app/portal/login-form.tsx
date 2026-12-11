@@ -16,17 +16,21 @@ import { getRoleHome, isAppRole } from '@/lib/roles'
 import { PortalEntryLoading } from '@/components/portal/portal-entry-loading'
 import { portalReturnPath } from '@/lib/portal-return'
 
-export function LoginForm() {
+export function LoginForm({ next }: { next?: string | null }) {
     const translate = useT()
     const locale = useLocale()
-    const codeText = { es: { have: 'Tengo un código de bienvenida', request: 'Enviar código para crear o recuperar contraseña', sent: 'Si el email tiene acceso habilitado a Academy, recibirá un código. Si aún no te has inscrito, completa primero la inscripción.', failed: 'No se pudo enviar el código. Inténtalo de nuevo en unos minutos.' }, ca: { have: 'Tinc un codi de benvinguda', request: 'Enviar codi per crear o recuperar la contrasenya', sent: 'Si el correu té accés habilitat a Academy, rebrà un codi. Si encara no t’has inscrit, completa primer la inscripció.', failed: 'No s’ha pogut enviar el codi. Torna-ho a provar d’aquí a uns minuts.' }, en: { have: 'I have a welcome code', request: 'Send a code to create or reset my password', sent: 'If this email has Academy access enabled, it will receive a code. If you have not registered yet, complete registration first.', failed: 'The code could not be sent. Try again in a few minutes.' } }[locale]
+    const labels = {
+        es: { first: 'Es mi primera vez · Crear contraseña', forgot: 'He olvidado mi contraseña', have: 'Tengo un código de bienvenida' },
+        ca: { first: 'És la meva primera vegada · Crear contrasenya', forgot: 'He oblidat la contrasenya', have: 'Tinc un codi de benvinguda' },
+        en: { first: 'First time here? Create a password', forgot: 'I forgot my password', have: 'I have a welcome code' },
+    }[locale]
+    const destination = next ? '&next=' + encodeURIComponent(next) : ''
 
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [loading, setLoading] = useState(false)
     const [entering, setEntering] = useState(false)
     const loginInFlight = useRef(false)
-    const [resettingPassword, setResettingPassword] = useState(false)
     const router = useRouter()
     const supabase = useMemo(() => createClient(), [])
 
@@ -98,31 +102,6 @@ export function LoginForm() {
         }
     }
 
-    const handlePasswordReset = async () => {
-        if (resettingPassword) return
-        const normalizedEmail = email.trim()
-        if (!normalizedEmail) {
-            toast.error(translate('Escribe primero tu correo electrónico.'))
-            return
-        }
-
-        setResettingPassword(true)
-        try {
-        const response = await fetch('/api/auth/request-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: normalizedEmail }) })
-
-        if (!response.ok) {
-            toast.error(codeText.failed)
-            return
-        }
-
-        try { sessionStorage.setItem('academy-access-email', normalizedEmail) } catch {}
-        toast.success(codeText.sent)
-        const next = portalReturnPath(new URLSearchParams(window.location.search).get('next'))
-        router.push('/portal/codigo?type=recovery' + (next ? '&next=' + encodeURIComponent(next) : ''))
-        } catch { toast.error(codeText.failed) }
-        finally { setResettingPassword(false) }
-    }
-
     if (loading) return <PortalEntryLoading checking={!entering} />
 
     return (
@@ -133,6 +112,7 @@ export function LoginForm() {
                         <Label htmlFor="email" className="text-white">{translate("Email")}</Label>
                         <Input
                             id="email"
+                            autoComplete="username"
                             type="email"
                             placeholder={translate("tu@email.com")}
                             value={email}
@@ -147,6 +127,7 @@ export function LoginForm() {
                         </div>
                         <Input
                             id="password"
+                            autoComplete="current-password"
                             type="password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
@@ -160,17 +141,9 @@ export function LoginForm() {
                 </form>
             </CardContent>
             <CardFooter className="flex-col gap-2 border-t border-white/10 p-4 text-center">
-                <Link href="/portal/codigo?type=invite" className="mb-2 text-sm font-semibold text-gold underline">{codeText.have}</Link>
-                <p className="text-xs text-gray-300">{translate("¿Primera vez o has olvidado la contraseña?")}</p>
-                <Button
-                    type="button"
-                    variant="link"
-                    className="h-auto whitespace-normal p-0 text-sm font-semibold text-primary"
-                    onClick={handlePasswordReset}
-                    disabled={loading || resettingPassword}
-                >
-                    {translate(resettingPassword && <Loader2 className="mr-2 h-4 w-4 animate-spin" />)}
-                    {codeText.request}</Button>
+                <Link href={'/portal/codigo?inicio=1' + destination} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-white px-4 py-3 text-center text-base font-bold text-navy hover:bg-slate-100">{labels.first}</Link>
+                <Link href={'/portal/codigo?inicio=recuperar' + destination} className="flex min-h-11 items-center text-sm font-semibold text-white underline">{labels.forgot}</Link>
+                <Link href={'/portal/codigo?type=invite' + destination} className="text-sm font-semibold text-gold underline">{labels.have}</Link>
                 <Link href="/inscripcion" className="mt-3 text-sm font-semibold text-white underline">{translate('¿Aún no te has inscrito? Completar inscripción')}</Link>
             </CardFooter>
         </Card>

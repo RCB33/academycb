@@ -4,7 +4,10 @@ import { getT } from '@/lib/i18n/server'
 import { LoginForm } from "./login-form"
 import { InstallApp } from '@/components/pwa/install-app'
 
-export default async function LoginPage() {
+import { portalReturnPath } from '@/lib/portal-return'
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+    const next = portalReturnPath((await searchParams).next || null)
     const translate = await getT()
 
     return (
@@ -25,7 +28,7 @@ export default async function LoginPage() {
                         {translate("Accede para ver el progreso y novedades de tu hijo/a")}</p>
                 </div>
 
-                <LoginForm />
+                <LoginForm next={next} />
                 <InstallApp />
 
                 <div className="text-center text-xs text-white/40">

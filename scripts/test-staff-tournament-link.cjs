@@ -51,7 +51,7 @@ new Function('module', 'exports', 'require', compiled)(action, action.exports, n
         const html = config['mailer_templates_' + kind + '_content']
         assert.match(html, /if eq .RedirectTo "https:\/\/www.academycostabrava.com\/torneos\/inscripcion\/verificar"/)
         assert.ok(html.includes('verificar#codigo={{ .Token }}'))
-        assert.ok(html.split('{{ else }}')[1].includes('{{ .ConfirmationURL }}'))
+        assert.ok(html.split('{{ else }}')[1].includes(kind === 'confirmation' ? '/portal/codigo?type=signup' : '{{ .ConfirmationURL }}'))
     }
     console.log('PASS staff tournament links, recipient guards and templates. Provider simulated.')
 })().catch(error => { console.error(error); process.exitCode = 1 })

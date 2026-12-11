@@ -26,7 +26,7 @@ const templates = [
     {
         id: 'confirmation', subjectKey: 'mailer_subjects_confirmation', contentKey: 'mailer_templates_confirmation_content',
         subject: 'Confirma tu correo · Academy Costa Brava',
-        html: layout({ eyebrow: 'Verificación de correo', title: 'Confirma tu dirección de email', intro: 'Solo falta confirmar que esta dirección de correo te pertenece para terminar de proteger tu cuenta Academy.', detail: 'Si tú no has iniciado este registro, puedes ignorar el mensaje.', buttonLabel: 'Confirmar mi correo', buttonHref: '{{ .ConfirmationURL }}' })
+        html: layout({ eyebrow: 'Verificación de correo', title: 'Confirma tu dirección de email', intro: 'Solo falta confirmar que esta dirección de correo te pertenece para terminar de proteger tu cuenta Academy.', detail: 'Si tú no has iniciado este registro, puedes ignorar el mensaje.', buttonLabel: 'Confirmar mi correo', buttonHref: `${SITE_URL}/portal/codigo?type=signup&amp;origen={{ .RedirectTo | urlquery }}#codigo={{ .Token }}&amp;email={{ .Email | urlquery }}` })
     },
     {
         id: 'recovery', subjectKey: 'mailer_subjects_recovery', contentKey: 'mailer_templates_recovery_content',
@@ -113,6 +113,7 @@ export function buildAuthConfig(codeOnly = false) {
 export function renderPreview(html, email = 'familia+academy@example.invalid') {
     const visibleEmail = email.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
     return html
+        .replaceAll('{{ .RedirectTo | urlquery }}', encodeURIComponent(SITE_URL + '/portal'))
         .replaceAll('{{ .ConfirmationURL }}', `${SITE_URL}/portal`)
         .replaceAll('{{ .Token }}', '48273106')
         .replaceAll('{{ .Email | urlquery }}', () => encodeURIComponent(email))

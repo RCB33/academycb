@@ -21,7 +21,8 @@ new Function('module', 'exports', 'require', ts.transpileModule(fs.readFileSync(
   if (name === '@/lib/supabase/recovery-client') return { createRecoveryClient: () => ({}) }
   return new Proxy({}, { get: (_target, property) => String(property) })
 })
-function render() { cursor = 0; const tree = moduleUnderTest.exports.EmailCodeForm({ initialType: 'recovery' }); for (const effect of effects.splice(0)) effect(); return tree }
+let props = { initialType: 'recovery' }
+function render() { cursor = 0; const tree = moduleUnderTest.exports.EmailCodeForm(props); for (const effect of effects.splice(0)) effect(); return tree }
 function find(node, predicate) { if (!node || typeof node !== 'object') return null; if (predicate(node)) return node; for (const child of [node.props?.children].flat(Infinity)) { const found = find(child, predicate); if (found) return found } return null }
 ;(async () => {
   render(); await new Promise(resolve => setImmediate(resolve))
@@ -61,5 +62,32 @@ function find(node, predicate) { if (!node || typeof node !== 'object') return n
   await find(tree,n=>n.type==='form').props.onSubmit({preventDefault(){}})
   assert.deepEqual(verified,{action:'verify',email:'family+test@example.invalid',token:'48273106',type:'recovery'})
   assert(find(render(),n=>n.props?.id==='new-password'))
+  slots = []; posts = 0
+  props = { initialType: 'signup' }
+  global.window.location = {hash:'#codigo=48273106&email=family%2Btest%40example.invalid',pathname:'/portal/codigo',search:'?type=signup'}
+  global.window.history.replaceState = () => { global.window.location.hash = '' }
+  render(); await new Promise(resolve => setImmediate(resolve)); tree = render()
+  assert.equal(verified.type, 'signup')
+  assert.equal(posts, 1)
+  assert.equal(global.window.location.hash, '')
+  assert(find(tree, n => n.type === 'h1' && n.props.children === 'Correo confirmado'))
+  assert(find(tree, n => n.props?.id === 'new-password'))
+
+  slots = []; posts = 0
+  props = { initialType: 'recovery', requestMode: 'first' }
+  global.window.location.href = 'https://academy.example.invalid/portal/codigo?inicio=1'
+  global.fetch = async (url, opts) => {
+    assert.equal(url, '/api/auth/request-code')
+    assert.deepEqual(JSON.parse(opts.body), {email:'family@example.invalid'})
+    posts++
+    return {ok:true}
+  }
+  tree = render()
+  assert(!find(tree, n => n.props?.id === 'new-password' || n.props?.id === 'email-code'))
+  find(tree, n => n.props?.id === 'code-email').props.onChange({target:{value:'family@example.invalid'}})
+  await find(render(), n => n.type === 'form').props.onSubmit({preventDefault(){}})
+  tree = render()
+  assert.equal(posts, 1)
+  assert(find(tree, n => n.props?.id === 'email-code'))
   console.log('PASS: saved confirmation, cleared password, blocked duplicate submission and persistent success screen with verified email and explicit portal link. Mock UI only.')
 })().catch(error => { console.error(error); process.exitCode = 1 })

@@ -5,10 +5,10 @@ import { createRecoveryClient } from '@/lib/supabase/recovery-client'
 import { createClient } from '@/lib/supabase/server'
 import { openPasswordSetup, sealPasswordSetup, setupCookie, setupLifetime } from '@/lib/auth/password-setup'
 import { getRoleHome, isAppRole } from '@/lib/roles'
-import { portalReturnPath } from '@/lib/portal-return'
+import { portalReturnPath, registrationReturnPath } from '@/lib/portal-return'
 
 export const runtime = 'nodejs'
-const verifySchema = z.object({ action: z.literal('verify'), email: z.string().trim().email().max(254), token: z.string().regex(/^\d{6,10}$/), type: z.enum(['invite', 'recovery']) })
+const verifySchema = z.object({ action: z.literal('verify'), email: z.string().trim().email().max(254), token: z.string().regex(/^\d{6,10}$/), type: z.enum(['invite', 'recovery', 'signup']) })
 const passwordSchema = z.object({ action: z.literal('password'), password: z.string().min(8).max(72), confirmation: z.string(), next: z.string().max(200).optional() }).refine(v => v.password === v.confirmation && Buffer.byteLength(v.password, 'utf8') <= 72)
 function reply(body: object, status = 200) {
     return NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' } })
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
         if (verify.success) {
             const { data, error } = await client.auth.verifyOtp({ email: verify.data.email.toLowerCase(), token: verify.data.token, type: verify.data.type })
             if (error || !data.session || !data.user?.email) { operationalLog('auth.code_rejected',{source:'portal',status:error?.status===429?429:400}); return reply({ error: error?.status === 429 ? 'rate_limit' : 'invalid_code' }, error?.status === 429 ? 429 : 400) }
-            const pending = sealPasswordSetup({ access_token: data.session.access_token, refresh_token: data.session.refresh_token, userId: data.user.id, email: data.user.email, expiresAt: Date.now() + setupLifetime * 1000 })
+            const pending = sealPasswordSetup({ access_token: data.session.access_token, refresh_token: data.session.refresh_token, signup: verify.data.type === 'signup', userId: data.user.id, email: data.user.email, expiresAt: Date.now() + setupLifetime * 1000 })
             const response = reply({ step: 'password', email: data.user.email })
             response.cookies.set(setupCookie, pending, cookieOptions)
             return response
@@ -71,7 +71,10 @@ export async function POST(request: NextRequest) {
             if(loginError||!login.user) operationalLog('auth.auto_login_failed',{source:'portal'})
             if (!loginError && login.user) {
                 const { data: profile } = await browserClient.from('profiles').select('role').eq('id', login.user.id).maybeSingle()
-                next = (profile?.role === 'guardian' && portalReturnPath(password.data.next || null)) || getRoleHome(isAppRole(profile?.role) ? profile.role : null)
+                const registration = pending.signup && registrationReturnPath(password.data.next || null)
+                if (pending.signup && (!profile?.role || profile.role === 'guardian')) {
+                    next = '/inscripcion/estado' + (registration ? '?continuar=' + encodeURIComponent(registration) : '')
+                } else next = (profile?.role === 'guardian' && portalReturnPath(password.data.next || null)) || getRoleHome(isAppRole(profile?.role) ? profile.role : null)
             }
         } catch { operationalLog('auth.auto_login_failed',{source:'portal'}) }
         const response = reply({ success: true, next })

@@ -7,6 +7,7 @@ export const setupLifetime = 10 * 60
 const pendingSchema = z.object({
     access_token: z.string().min(1).max(6000),
     refresh_token: z.string().min(1).max(512),
+    signup: z.boolean().optional(),
     userId: z.string().uuid(),
     email: z.string().email(),
     expiresAt: z.number(),
