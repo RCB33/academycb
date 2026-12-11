@@ -7,24 +7,28 @@ import { configuredStripe } from './stripe-payments'
 import { stripePaymentOrigin } from './stripe-return-origin'
 import { storeOrderEmail, type StoreOrder } from './store-order-email'
 
-const fields = 'id,customer_name,customer_email,total_amount,status,order_items(id,product_name,variant_type,size,quantity,price)'
+const fields = 'id,admin_revision,customer_name,customer_email,total_amount,status,order_items(id,product_name,variant_type,size,quantity,price)'
 const unavailable = 'El pedido necesita revisión. Comprueba en Finanzas si el recibo ya está pagado, tiene abonos o está vinculado a otro cobro.'
 export async function readStoreOrder(id:string):Promise<StoreOrder> {
   const {data,error}=await createAdminClient().from('orders').select(fields).eq('id',id).single()
   if(error || !data) throw Error('Pedido no disponible.')
   return data
 }
-async function prepare(id:string,token:string|null) {
+async function prepare(id:string,token:string|null,revision?:number) {
   const mode=await stripeCheckoutMode()
   if(!mode) throw Error('El pago con tarjeta no está disponible en este momento.')
   const origin=stripePaymentOrigin(mode==='live'?'https://www.academycostabrava.com':`https://${process.env.VERCEL_URL}`,mode,process.env.VERCEL_URL)
-  const {data,error}=await createAdminClient().rpc('prepare_store_checkout',{order_input:id,token_input:token,mode_input:mode,origin_input:origin,reserve_input:token!==null})
+  const db=createAdminClient()
+  const common={order_input:id,mode_input:mode,origin_input:origin}
+  const {data,error}=revision===undefined
+    ?await db.rpc('prepare_store_checkout',{...common,token_input:token,reserve_input:token!==null})
+    :await db.rpc('store_link_at_revision',{...common,revision_input:revision})
   if(error||!data) throw Error(unavailable)
   return {mode,origin,token:String(data.token),attempt:data.attempt as StoreAttempt|null}
 }
 type StoreAttempt={id:string;amount_cents:number;return_origin:string;stripe_session_id:string|null;created_at:string}
-export async function storeLinkForOrder(orderId:string) {
-  const {origin,token,mode}=await prepare(orderId,null)
+export async function storeLinkForOrder(orderId:string,revision:number) {
+  const {origin,token,mode}=await prepare(orderId,null,revision)
   return {url:`${origin}/pago/tienda/${token}`,token,mode}
 }
 export async function orderForStoreToken(token:string) {
@@ -95,10 +99,12 @@ async function sendOrderEmail(order:StoreOrder,key:string,link?:string) {
   if(typeof sent.id!=='string')throw Error('Envío pendiente de confirmar.')
   return sent.id as string
 }
-export async function sendStoreLink(orderId:string) {
-  const link=await storeLinkForOrder(orderId)
+export async function sendStoreLink(orderId:string,expectedRevision?:number) {
+  const order=await readStoreOrder(orderId)
+  if(expectedRevision!==undefined&&expectedRevision!==order.admin_revision)throw Error('El pedido ha cambiado. Recarga antes de enviar el enlace.')
+  const link=await storeLinkForOrder(orderId,order.admin_revision)
   if(link.mode!=='live')throw Error('En modo prueba no se envían enlaces a compradores reales.')
-  return sendOrderEmail(await readStoreOrder(orderId),`shop-link-${orderId}-${Math.floor(Date.now()/300000)}`,link.url)
+  return sendOrderEmail(order,`shop-link-${orderId}-${order.admin_revision}-${Math.floor(Date.now()/300000)}`,link.url)
 }
 export async function confirmStoreEvent(event:Stripe.Event,session:Stripe.Checkout.Session) {
   if(session.mode!=='payment'||!z.uuid().safeParse(session.metadata?.academy_attempt_id).success)throw Error('Invalid store Checkout')

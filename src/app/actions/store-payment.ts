@@ -12,7 +12,7 @@ export async function payForCart(input:Parameters<typeof submitOrderJson>[0]) {
   const placed=await submitOrderJson(input)
   if(!placed.success || !placed.orderId)return {success:false,error:placed.error||'Revisa el carrito.'}
   try {
-    const link=await storeLinkForOrder(placed.orderId)
+    const link=await storeLinkForOrder(placed.orderId,0)
     try { return {success:true,url:await openStoreCheckout(link.token)} }
     catch { return {success:true,url:link.url} }
   } catch {
@@ -23,9 +23,9 @@ export async function continueStoreCheckout(token:string) {
   try {return {url:await openStoreCheckout(token)}}
   catch {return {error:'No se ha podido abrir el pago. Actualiza el estado del pedido antes de reintentar. Secretaría puede revisar el recibo.'}}
 }
-export async function emailStorePaymentLink(id:string) {
+export async function emailStorePaymentLink(id:string,revision?:number) {
   await requireAdmin()
   if(!z.uuid().safeParse(id).success)return {error:'Pedido no válido.'}
-  try {await sendStoreLink(id);return {success:true}}
-  catch(e){return {error:e instanceof Error&&/^(El pedido necesita|El pago con tarjeta|El proveedor|El servicio de correo|En modo prueba)/.test(e.message)?e.message:'No se ha podido confirmar el envío. Revisa el recibo y vuelve a intentarlo.'}}
+  try {await sendStoreLink(id,revision);return {success:true}}
+  catch(e){return {error:e instanceof Error&&/^(El pedido ha cambiado|El pedido necesita|El pago con tarjeta|El proveedor|El servicio de correo|En modo prueba)/.test(e.message)?e.message:'No se ha podido confirmar el envío. Revisa el recibo y vuelve a intentarlo.'}}
 }

@@ -1,7 +1,7 @@
 import { renderCommunicationEmail } from './communication-email'
 
 export type StoreLine = { id:string; product_name:string; quantity:number; price:number; size:string|null; variant_type:string }
-export type StoreOrder = { id:string; customer_name:string; customer_email:string; total_amount:number; status:string; order_items:StoreLine[] }
+export type StoreOrder = { id:string; admin_revision:number; customer_name:string; customer_email:string; total_amount:number; status:string; order_items:StoreLine[] }
 export const euro = (value:number) => new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'}).format(value)
 const escape = (s:string) => s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
 export function storeOrderEmail(order:StoreOrder, link?:string) {

@@ -8,7 +8,7 @@ function load(file,mocks={}) {
 }
 const id='11111111-1111-4111-8111-111111111111', token='22222222-2222-4222-8222-222222222222', attemptId='33333333-3333-4333-8333-333333333333'
 const origin='https://www.academycostabrava.com'
-const order={id,customer_name:'Familia QA',customer_email:'shop@example.invalid',total_amount:40,status:'pending',order_items:[
+const order={id,admin_revision:0,customer_name:'Familia QA',customer_email:'shop@example.invalid',total_amount:40,status:'pending',order_items:[
   {id:'a',quantity:2,price:20,size:'M',product_name:'Camiseta <QA>',variant_type:'size'}]}
 const attempt={id:attemptId,amount_cents:4000,return_origin:origin,stripe_session_id:null,created_at:new Date().toISOString()}
 const link={order_id:id,confirmation_provider_id:null,confirmation_started_at:new Date().toISOString()}
@@ -21,7 +21,7 @@ const db={from(table){
   return q
 },rpc:async(name,args)=>{
   if(name==='confirm_store_checkout')return {data:confirmed}
-  assert.equal(name,'prepare_store_checkout');assert.equal(args.order_input,id)
+  assert.equal(name,args.reserve_input?'prepare_store_checkout':'store_link_at_revision');assert.equal(args.order_input,id)
   if(args.reserve_input)assert.equal(args.token_input,token)
   return {data:{token,attempt:args.reserve_input?attempt:null}}
 }}

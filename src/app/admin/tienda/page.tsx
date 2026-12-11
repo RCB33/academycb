@@ -22,7 +22,7 @@ export default async function AdminStorePage() {
         const p=matches.length===1?matches[0]:null
         const payable=mode==='live' && ['pending','completed','shipped'].includes(o.status) && !!p &&
             ['pending','failed'].includes(p.status) && Number(p.amount)===Number(o.total_amount) && !p.manual_receipt_allocations?.length
-        return {...o,payable,receiptPaid:p?.status==='paid'}
+        return {...o,payable,editable:o.status==='pending' && !!p && ['pending','failed'].includes(p.status) && Number(p.amount)===Number(o.total_amount) && !p.manual_receipt_allocations?.length,receiptPaid:p?.status==='paid'}
     })
     const { data: products } = await supabase
         .from('store_products')
@@ -46,7 +46,7 @@ export default async function AdminStorePage() {
                     </TabsTrigger>
                 </TabsList>
                 <TabsContent value="pedidos">
-                    <OrdersTable orders={rows} />
+                    <OrdersTable orders={rows} products={(products||[]).map(({id,name,price,sizes,is_active,variant_type})=>({id,name,price,sizes,is_active,variant_type}))} />
                 </TabsContent>
                 <TabsContent value="catalogo">
                     <ProductsTable products={products || []} />
