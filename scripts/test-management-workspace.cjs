@@ -112,12 +112,20 @@ assert.equal(isCurrentPlace("cancelled", null, "2026-11-19"), false);
       sibling_discount: 5,
     },
   };
+  const batches = new Map();
   const db = {
+    rpc: async (name, args) => {
+      assert.equal(name, "submit_family_enrollment");
+      const prior = batches.get(args.batch_id);
+      if (prior) return prior.fingerprint === args.fingerprint && prior.actor === args.actor
+        ? { data: prior.data } : { error: { code: "P0001" } };
+      const row = args.players[0].enrollments[0];
+      inserted.push(row);
+      const data = [{ source: "enrollment", id: row.id }];
+      batches.set(args.batch_id, { ...args, data });
+      return { data };
+    },
     from: () => ({
-      insert: async (row) => {
-        inserted.push(row);
-        return { error: null };
-      },
       select: () => {
         const q = {
           eq: () => q,
@@ -208,6 +216,15 @@ assert.equal(isCurrentPlace("cancelled", null, "2026-11-19"), false);
   assert.equal((await send({ offer_version: "stale" })).status, 409);
   assert.equal(inserted.length, 2);
   assert.equal(emails.length, 2);
+  family = null;
+  const request_id = "12345678-4321-4321-8321-000000000001";
+  const retries = await Promise.all([send({request_id}), send({request_id})]);
+  assert.deepEqual(retries.map(r => r.status), [201, 201]);
+  assert.equal(inserted.length, 3);
+  assert.deepEqual(emails[2], emails[3], "Retry must reference the same outbox source");
+  assert.equal((await send({request_id, weeks:["2"]})).status, 409);
+  assert.equal((await send({request_id: "bad"})).status, 400);
+  assert.equal(inserted.length, 3);
   console.log(
     "PASS: dashboard partial/voided payments, cents, future installments, undated receipts, activity status; Campus ownership, canonical identity, duplicate request, stale offer and foreign origin. Mock-only: no real writes or emails.",
   );

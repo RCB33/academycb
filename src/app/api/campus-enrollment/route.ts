@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import { enrollmentPaymentLabel } from '@/lib/enrollment-payment';
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Datos no válidos." }, { status: 400 });
   }
   const selection = z
-    .object({ campus_id: z.string().uuid(), offer_version: z.string() })
+    .object({ campus_id: z.string().uuid(), offer_version: z.string(), request_id: z.string().uuid().optional() })
     .safeParse(payload);
   if (!selection.success)
     return NextResponse.json(
@@ -85,6 +86,8 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   const d = parsed.data;
+  if (family && d.email.toLowerCase() !== family.email.toLowerCase())
+    return NextResponse.json({ error: "La sesión ha cambiado. Recarga el formulario antes de enviar." }, { status: 409 });
   const details = [
     `Formulario: ${CAMPUS_VERSION} · ${new Date().toISOString()}`,
     `Forma de pago · Campus: ${enrollmentPaymentLabel(d.payment_choice)}`,
@@ -108,7 +111,8 @@ export async function POST(request: Request) {
     "Pago: pendiente de comprobación. Plaza: pendiente de confirmación.",
   ].join("\n");
   const supabase = createAdminClient();
-  if (linkedId && family) {
+  // Older clients have no request ID. Keep their existing linked-player check.
+  if (!selection.data.request_id && linkedId && family) {
     const { data: existing, error: lookupError } = await supabase
       .from("enrollment_requests")
       .select("id")
@@ -131,11 +135,8 @@ export async function POST(request: Request) {
         { status: 409 },
       );
   }
-  const id = crypto.randomUUID();
-  const { error } = await supabase
-    .from("enrollment_requests")
-    .insert({
-      id,
+  const enrollment = {
+      id: randomUUID(),
       linked_child_id: linkedId,
       submitted_by: family?.userId || null,
       service: "campus",
@@ -156,15 +157,27 @@ export async function POST(request: Request) {
         location: campus.location,
       },
       status: "new",
-    });
-  if (error)
-    return NextResponse.json(
-      {
-        error:
-          "No se ha podido guardar la inscripción. Inténtalo de nuevo o llama al 691 17 96 00.",
-      },
-      { status: 500 },
-    );
-  await deliverRegistrationEmails("enrollment", id);
+  };
+  // The same transaction used by the combined form locks the batch, compares
+  // actor and fingerprint, and returns the original IDs after a lost response.
+  const fingerprint = createHash("sha256")
+    .update(JSON.stringify(["campus", campus.id, campus.updated_at, linkedId, d]))
+    .digest("hex");
+  const { data, error } = await supabase.rpc("submit_family_enrollment", {
+    batch_id: selection.data.request_id ?? randomUUID(),
+    actor: family?.userId ?? null,
+    fingerprint,
+    players: [{ enrollments: [enrollment], event: null }],
+  });
+  const saved = data?.[0];
+  if (error || saved?.source !== "enrollment" || !saved.id) {
+    const conflict = error?.code === "P0001" || error?.code === "23505";
+    return NextResponse.json({
+      error: conflict
+        ? "Revisa si ya tienes una solicitud para este campus. Contacta con Academy si necesitas cambiarla."
+        : "No se pudo confirmar el envío. Reintenta con los mismos datos.",
+    }, { status: conflict ? 409 : 503 });
+  }
+  await deliverRegistrationEmails("enrollment", saved.id);
   return NextResponse.json({ success: true }, { status: 201 });
 }

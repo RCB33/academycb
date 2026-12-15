@@ -82,6 +82,10 @@ export async function updateSession(request: NextRequest) {
     return response
   }
 
+  // The verification handoff has a separate, email-bound proof. A later guest
+  // on this browser must not inherit the previous guest's draft after logout.
+  if (user && request.cookies.has('academy-draft-session')) supabaseResponse.cookies.delete('academy-draft-session')
+
   const pathname = request.nextUrl.pathname
 
   // Previewing another area never turns an administrator into its account owner.

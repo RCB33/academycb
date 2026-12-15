@@ -16,6 +16,7 @@ global.window = { setTimeout() { navigations++; return 1 }, clearTimeout() {}, l
 const moduleUnderTest = { exports: {} }
 new Function('module', 'exports', 'require', ts.transpileModule(fs.readFileSync('src/app/portal/codigo/email-code-form.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText)(moduleUnderTest, moduleUnderTest.exports, name => {
   if (name === 'react') return hooks
+  if (name === '@/components/forms/use-hydrated') return { useHydrated: () => true }
   if (name === 'react/jsx-runtime') return require(name)
   if (name === '@/lib/i18n/client') return { useLocale: () => 'es', LanguageSwitcher: 'languages' }
   if (name === '@/lib/supabase/recovery-client') return { createRecoveryClient: () => ({}) }
@@ -82,12 +83,16 @@ function find(node, predicate) { if (!node || typeof node !== 'object') return n
     posts++
     return {ok:true}
   }
-  tree = render()
+  render(); tree = render()
   assert(!find(tree, n => n.props?.id === 'new-password' || n.props?.id === 'email-code'))
   find(tree, n => n.props?.id === 'code-email').props.onChange({target:{value:'family@example.invalid'}})
   await find(render(), n => n.type === 'form').props.onSubmit({preventDefault(){}})
   tree = render()
   assert.equal(posts, 1)
-  assert(find(tree, n => n.props?.id === 'email-code'))
+  assert(!find(tree, n => n.props?.id === 'email-code'), 'Do not assume the provider sent a code')
+  assert(find(tree, n => n.props?.children === '¿No llega el código?'))
+  assert(find(tree, n => n.props?.children === 'Corregir el correo'))
+  find(tree, n => n.props?.children === 'Ya tengo el código').props.onClick()
+  assert(find(render(), n => n.props?.id === 'email-code'))
   console.log('PASS: saved confirmation, cleared password, blocked duplicate submission and persistent success screen with verified email and explicit portal link. Mock UI only.')
 })().catch(error => { console.error(error); process.exitCode = 1 })

@@ -16,7 +16,8 @@ function query(table) {
 }
 const db = { from: query, auth: { getUser: async () => ({ data: { user: authUser } }), admin: { getUserById: async id => { authCalls++; assert.equal(id, authUser.id); return { data: { user: authUser }, error: null } } } } }
 const codeAccess = load('src/lib/auth/portal-code-access.ts', { 'server-only': {}, '@/lib/roles': roles, '@/lib/supabase/admin': { createAdminClient: () => db } })
-const route = load('src/app/api/auth/request-code/route.ts', { '@/lib/auth/portal-code-access': codeAccess, '@/lib/operational-log': { operationalLog() {} }, '@/lib/supabase/recovery-client': { createRecoveryClient: () => ({ auth: { resetPasswordForEmail: async (email, options) => { sent++; assert.equal(email, authUser.email); assert.equal(options.redirectTo, 'https://www.academycostabrava.com/portal/codigo?type=recovery'); return { error: null } } } }) } })
+let providerRejected = false
+const route = load('src/app/api/auth/request-code/route.ts', { '@/lib/auth/portal-code-access': codeAccess, '@/lib/operational-log': { operationalLog() {} }, '@/lib/supabase/recovery-client': { createRecoveryClient: () => ({ auth: { resetPasswordForEmail: async (email, options) => { sent++; assert.equal(email, authUser.email); assert.equal(options.redirectTo, 'https://www.academycostabrava.com/portal/codigo?type=recovery'); return { error: providerRejected ? new Error('test rejection') : null } } } }) } })
 const middleware = load('src/lib/supabase/middleware.ts', { '@supabase/ssr': { createServerClient: () => db }, '@/lib/roles': roles, '@/lib/portal-return': load('src/lib/portal-return.ts'), '@/lib/family-portal-access': access })
 const post = (email, origin = 'https://www.academycostabrava.com') => route.POST(new NextRequest('https://www.academycostabrava.com/api/auth/request-code', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ email }) }))
 const visit = path => middleware.updateSession(new NextRequest('https://www.academycostabrava.com' + path))
@@ -39,6 +40,11 @@ const visit = path => middleware.updateSession(new NextRequest('https://www.acad
   await post(authUser.email); assert.equal(sent, 2, 'A provisioned invitation can recover its code before email confirmation')
   authUser.email_confirmed_at = 'yes'; authUser.banned_until = '2999-01-01'; await post(authUser.email); assert.equal(sent, 2); delete authUser.banned_until
   disabled = true; await post(authUser.email); assert.equal(sent, 2); disabled = false
+  providerRejected = true
+  const refused = await post(authUser.email)
+  assert.equal(refused.status, 200)
+  assert.deepEqual(await refused.json(), {success:true})
+  providerRejected = false
   linked = false
   for (const staffRole of ['admin', 'coach', 'finance', 'staff', 'marketing']) { role = staffRole; assert.equal(await codeAccess.eligiblePortalCodeEmail(authUser.email), authUser.email); assert.equal((await visit('/portal')).headers.get('location'), 'https://www.academycostabrava.com' + roles.getRoleHome(staffRole)) }
   role = null; assert.equal(await codeAccess.portalAccountEligible(db, authUser), false)

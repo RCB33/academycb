@@ -1850,5 +1850,16 @@
   "Secretaría revisará la talla y el número de pie y coordinará la entrega de la equipación.": "Secretaria revisarà la talla i el número de peu i coordinarà el lliurament de l’equipació.",
   "Equipación · ya la tengo, pendiente de comprobar": "Equipació · ja la tinc, pendent de comprovar",
   "Equipación · pago único": "Equipació · pagament únic",
-  "No se pudo cargar la equipación de Academia. Recarga el formulario o contacta con Secretaría.": "No s’ha pogut carregar l’equipació d’Academy. Torna a carregar el formulari o contacta amb Secretaria."
+  "No se pudo cargar la equipación de Academia. Recarga el formulario o contacta con Secretaría.": "No s’ha pogut carregar l’equipació d’Academy. Torna a carregar el formulari o contacta amb Secretaria.",
+  "Para recuperar el borrador, abre el formulario en el navegador donde empezaste. Si sigue abierto, pulsa «Ya he verificado mi correo».": "Per recuperar l’esborrany, obre el formulari al navegador on vas començar. Si encara és obert, prem «Ja he verificat el meu correu».",
+  "Puedes recuperar tu borrador durante 24 horas en este navegador mientras mantengas la sesión.": "Pots recuperar l’esborrany durant 24 hores en aquest navegador mentre mantinguis la sessió.",
+  "La sesión o el borrador han cambiado en otra pestaña.": "La sessió o l’esborrany han canviat en una altra pestanya.",
+  "Volver a abrir el formulario": "Tornar a obrir el formulari",
+  "Aún no detectamos la verificación. Abre el enlace del correo en este mismo navegador o inicia sesión aquí y vuelve a comprobarlo.": "Encara no detectem la verificació. Obre l’enllaç del correu en aquest mateix navegador o inicia sessió aquí i torna-ho a comprovar.",
+  "Correo verificado. Recuperando tu formulario…": "Correu verificat. Recuperant el formulari…",
+  "No se pudo comprobar la sesión. Mantén esta pestaña abierta y vuelve a intentarlo.": "No s’ha pogut comprovar la sessió. Mantingues aquesta pestanya oberta i torna-ho a provar.",
+  "Para combinar actividades o solicitar torneos, verifica tu correo en este mismo navegador.": "Per combinar activitats o sol·licitar tornejos, verifica el teu correu en aquest mateix navegador.",
+  "Entrar o verificar correo en otra pestaña": "Entrar o verificar el correu en una altra pestanya",
+  "Ya he verificado mi correo": "Ja he verificat el meu correu",
+  "Comprobando…": "Comprovant…"
 }

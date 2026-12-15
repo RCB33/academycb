@@ -5,7 +5,7 @@ import { BirthDateInput } from '@/components/ui/birth-date-input'
 import { FormDraft, DraftNotice, DraftInput, DraftSelect, DraftScope, useDraftState, useFormDraft } from '@/components/forms/form-draft'
 import { useT } from '@/lib/i18n/client'
 
-import { useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import type {FamilyContext} from '@/lib/family-context'
 import { participationTerms } from '@/lib/campus-registration'
@@ -24,7 +24,7 @@ function Accept({ name, children }: { name: string; children: ReactNode }) {
     const translate = useT()
  return <label className="flex items-start gap-3 text-sm leading-relaxed"><DraftInput name={name} type="checkbox" required className="mt-1 h-5 w-5 shrink-0 accent-amber-600" /><span>{translate(children)} {translate(" *")}</span></label> }
 export default function CampusForm(props: ComponentProps<typeof CampusFields>) {
- return <FormDraft storageKey={`academy:draft:campus:${props.campus.id}:${props.family?.userId || "guest"}:${props.initialChild || "default"}`}><CampusFields {...props} /></FormDraft>
+ return <FormDraft shared={`campus:${props.campus.id}:${props.initialChild || 'default'}`} owner={props.family?.email} storageKey={`academy:draft:campus:${props.campus.id}:${props.family?.userId || "guest"}:${props.initialChild || "default"}`}><CampusFields {...props} /></FormDraft>
 }
 function CampusFields({campus,family=null,initialChild=''}:{campus:CampusOffer;family?:FamilyContext|null;initialChild?:string}) {
     const program=campus.public_program, campusWeeks=program.weeks
@@ -36,23 +36,32 @@ function CampusFields({campus,family=null,initialChild=''}:{campus:CampusOffer;f
     const [weeks, setWeeks] = useDraftState<string[]>('weeks', [], ids => new Set(ids).size === ids.length && ids.every(id => campusWeeks.some(week => week.id === id)))
     const [sibling, setSibling] = useDraftState<boolean>('sibling', false)
     const draft = useFormDraft()
+    const sending = useRef(false)
+    const [requestId, setRequestId] = useDraftState<string>('requestId', '')
     const [pending, setPending] = useState(false)
     const [error, setError] = useState('')
     const [success, setSuccess] = useState(false)
     const [submittedPayment,setSubmittedPayment] = useState('')
     async function submit(e: FormEvent<HTMLFormElement>) {
-        e.preventDefault(); setError('')
+        e.preventDefault()
+        if (sending.current) return
+        setError('')
         if (!weeks.length) { setError('Selecciona al menos una semana.'); return }
+        sending.current = true
         setPending(true)
-        const fd = new FormData(e.currentTarget)
-        const data = Object.fromEntries(fd)
         try {
-            const res = await fetch('/api/campus-enrollment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, linked_child_id:childId, campus_id:campus.id,offer_version:campus.updated_at, weeks, sibling, sibling_name: data.sibling_name || '', size: data.size || '', payment_consent: fd.has('payment_consent'), privacy_consent: fd.has('privacy_consent'), health_consent: fd.has('health_consent'), terms_consent: fd.has('terms_consent') }) })
+            const fd = new FormData(e.currentTarget)
+            const data = Object.fromEntries(fd)
+            const id = requestId || crypto.randomUUID()
+            if (!requestId) setRequestId(id)
+            if (!await draft.ready()) return
+
+            const res = await fetch('/api/campus-enrollment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, request_id:id, linked_child_id:childId, campus_id:campus.id,offer_version:campus.updated_at, weeks, sibling, sibling_name: data.sibling_name || '', size: data.size || '', payment_consent: fd.has('payment_consent'), privacy_consent: fd.has('privacy_consent'), health_consent: fd.has('health_consent'), terms_consent: fd.has('terms_consent') }) })
             const result = await res.json()
             if (!res.ok || !result.success) throw new Error(result.error || 'No se ha podido enviar.')
             draft.clear()
             setSubmittedPayment(String(data.payment_choice)); setSuccess(true)
-        } catch (err) { setError(err instanceof Error ? err.message : 'Error de conexión. Inténtalo de nuevo.') } finally { setPending(false) }
+        } catch (err) { setError(err instanceof Error ? err.message : 'Error de conexión. Inténtalo de nuevo.') } finally { sending.current = false; setPending(false) }
     }
     if (success) return <div className="my-10 rounded-2xl border border-green-300 bg-green-50 p-8" role="status"><h2 className="text-3xl font-bold">{translate("Inscripción recibida")}</h2><p className="mt-4">{translate("Secretaría revisará tu solicitud y confirmará plaza e importe. El envío del formulario no acredita el pago.")}</p><p className="mt-3">{translate("Forma de pago · Campus:")} <strong>{translate(enrollmentPaymentLabel(submittedPayment))}</strong>. {translate("Para cualquier consulta, contacta al ")}<a className="underline" href="https://wa.me/34691179600">{translate("691 17 96 00 por WhatsApp")}</a>{translate(".")}</p><Link href={family?'/portal/actividades':'/campus'} className="mt-6 inline-block font-bold underline">{family?'Ver mis actividades':translate('Volver a Campus')}</Link></div>
     return <DraftScope name={childId}><form key={childId} onSubmit={submit} className="mt-10 space-y-8">
@@ -61,7 +70,7 @@ function CampusFields({campus,family=null,initialChild=''}:{campus:CampusOffer;f
         <div className="hidden" aria-hidden="true"><DraftInput name="website" tabIndex={-1} autoComplete="off" /></div>
         {!!family?.children.length&&<label className="block rounded-2xl border border-gold/30 bg-amber-50/50 p-5 text-sm font-bold">¿A quién quieres apuntar?<DraftSelect aria-label="Jugador de tu familia" value={childId} onChange={e=>{setChildId(e.target.value);setError('')}} className={inputClass}><option value="">Añadir otro hijo</option>{family.children.map(c=><option key={c.id} value={c.id}>{c.full_name}</option>)}</DraftSelect><span className="mt-2 block text-xs font-normal text-slate-500">Usamos su ficha actual. Solo tendrás que completar los datos de este campus y revisar las autorizaciones.</span></label>}
         <Section key={childId} title={translate("1 · Datos del jugador")}><Field name="child_name" label={translate("Nombre y apellidos")} defaultValue={selectedChild?.full_name||''} readOnly={!!selectedChild}/><BirthDateInput name="birth_date" defaultValue={selectedChild?.birth_date||''} readOnly={!!selectedChild?.birth_date} min={`${program.birth_from}-01-01`} max={`${program.birth_to}-12-31`} /><Field name="team" label={translate("Equipo actual (indica «Sin equipo» si corresponde)")} /><label className="block text-sm font-semibold">{translate("Modalidad dentro del campus *")}<DraftSelect name="role" className={inputClass}><option value="Jugador de campo">{translate("Jugador de campo")}</option><option value="Portero">{translate("Portero")}</option></DraftSelect></label></Section>
-        <Section title={translate("2 · Tutor legal")}><Field defaultValue={family?.guardianName||''} name="guardian_name" label={translate("Nombre y apellidos del tutor legal")} /><Field defaultValue={family?.phone||''} name="phone" label={translate("Teléfono de contacto")} type="tel" /><Field defaultValue={family?.email||''} readOnly={!!selectedChild} name="email" label={translate("Correo electrónico")} type="email" /></Section>
+        <Section title={translate("2 · Tutor legal")}><Field defaultValue={family?.guardianName||''} name="guardian_name" label={translate("Nombre y apellidos del tutor legal")} /><Field defaultValue={family?.phone||''} name="phone" label={translate("Teléfono de contacto")} type="tel" /><Field defaultValue={family?.email||''} readOnly={!!family} name="email" label={translate("Correo electrónico")} type="email" /></Section>
         <Section title={translate("3 · Salud")}><Field name="allergies" label={translate("Alergias conocidas (indica «Ninguna» si corresponde)")} maxLength={1000} /><Field name="health_card" label={translate("Número de tarjeta sanitaria")} maxLength={80} /><Choice name="medical_consent" label={translate("¿Autorizas asistencia médica si es necesaria?")} /><Accept name="health_consent">{translate("Autorizo el tratamiento de estos datos de salud para atender al jugador durante el campus.")}</Accept></Section>
         <Section title={translate("4 · Semanas y pack")}><p className="text-sm text-slate-600">Selecciona las semanas. Pack completo: {program.pack_price} €, con sudadera incluida. Ahorro: {savings} €.</p>{translate(campusWeeks.map(w => <label key={w.id} className="flex items-center gap-3 rounded-xl border border-slate-200 p-4"><DraftInput type="checkbox" checked={weeks.includes(w.id)} onChange={e => setWeeks(e.target.checked ? [...weeks,w.id] : weeks.filter(v => v !== w.id))} className="h-5 w-5 accent-amber-600" /><span className="flex-1">{translate("Semana ")}{translate(w.id)}{translate(": ")}{translate(w.label)}</span><strong>{translate(w.price)} {translate(" €")}</strong></label>))}<button type="button" onClick={() => setWeeks(['1','2','3'])} className="rounded-xl bg-gold px-5 py-3 font-bold">Elegir pack completo · {program.pack_price} €</button><p className="text-2xl font-bold" aria-live="polite">{translate("Tarifa: ")}{translate(weeks.length?offerCampusPrice(weeks,program):0)} {translate(" €")}</p><label className="flex gap-3 text-sm"><DraftInput type="checkbox" checked={sibling} onChange={e => setSibling(e.target.checked)} />Es el segundo hermano inscrito ({program.sibling_discount} % de descuento, sujeto a comprobación).</label>{translate(sibling && <Field name="sibling_name" label={translate("Nombre del hermano ya inscrito")} />)}<Field name="preferences" label={translate("Combinación de semanas o preferencias")} required={false} maxLength={1000} /></Section>
         <Section title={translate("5 · Equipación")}><p className="text-sm">{translate("Sudadera incluida únicamente con el pack completo.")}</p><Field name="size" label={translate("Talla de sudadera infantil o adulto (ej. infantil 12, adulto M)")} required={weeks.length === 3} maxLength={40} /></Section>

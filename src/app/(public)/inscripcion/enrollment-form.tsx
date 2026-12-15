@@ -10,7 +10,7 @@ import { useT } from '@/lib/i18n/client'
 import { invalidFormFields, focusInvalidField, type InvalidField } from '@/lib/form-validation'
 
 
-import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from 'react'
+import { useEffect, useRef, useState, useTransition, type ComponentProps, type FormEvent } from 'react'
 import Link from 'next/link'
 import { CheckCircle2, Loader2, Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -27,20 +27,11 @@ const serviceLabels: Record<EnrollmentService, string> = {
 }
 
 export default function EnrollmentForm(props: ComponentProps<typeof EnrollmentFields>) {
-    const desiredKey = `academy:draft:combined-enrollment:${props.guardian?.email || 'guest'}`
-    const [draftKey, setDraftKey] = useState(desiredKey)
-    useEffect(() => {
-        if (draftKey === desiredKey) return
-        // Verification refreshes this page's props: move this tab's in-progress
-        // draft before remounting the verified form, without losing any fields.
-        try {
-            const value = sessionStorage.getItem(draftKey)
-            if (value) sessionStorage.setItem(desiredKey, value)
-            sessionStorage.removeItem(draftKey)
-            setDraftKey(desiredKey)
-        } catch { /* Keep the current in-memory form if storage is unavailable. */ }
-    }, [desiredKey, draftKey])
-    return <FormDraft storageKey={draftKey}><EnrollmentFields {...props} /></FormDraft>
+    const owner = props.guardian?.email || 'guest'
+    return <FormDraft storageKey={`academy:draft:combined-enrollment:${owner}`} shared="combined" owner={props.guardian?.email}
+        defaults={{ entryService: props.initialService, entryActivity: props.initialActivityId }}>
+        <EnrollmentFields {...props} />
+    </FormDraft>
 }
 
 function EnrollmentFields({
@@ -75,6 +66,8 @@ function EnrollmentFields({
             feedbackRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
         }
     }, [invalidFields, state])
+    const [entryService] = useDraftState<EnrollmentService>('entryService', initialService, value => ['academy', 'campus', 'tournament'].includes(value))
+    const [entryActivity] = useDraftState<string>('entryActivity', initialActivityId)
     const [players, setPlayers] = useDraftState('players', [0], ids => ids.length > 0 && ids.length <= 6 && new Set(ids).size === ids.length && ids.every(id => Number.isInteger(id) && id >= 0))
     const [nextPlayer, setNextPlayer] = useDraftState<number>('nextPlayer', 1)
     const draft = useFormDraft()
@@ -109,6 +102,7 @@ function EnrollmentFields({
             const id = requestId || crypto.randomUUID()
             if (!requestId) setRequestId(id)
             const data = combinedFormData(new FormData(form), players, id)
+            if (!await draft.ready()) return
             const response = await fetch('/api/enrollment/combined', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -137,7 +131,7 @@ function EnrollmentFields({
                 <p className="text-sm text-slate-600">{translate("Añade a tus hijos y marca una o varias actividades para cada uno. Rellena una sola vez los datos del jugador y del tutor.")}</p>
                 {translate(players.map((id, index) => <fieldset key={id} data-player={`${translate("Jugador")} ${index + 1}`} disabled={pending} className="min-w-0 space-y-5 rounded-2xl border border-slate-200 p-4 sm:p-6">
                     <legend className="px-2 font-bold text-navy">{translate("Jugador ")}{translate(index + 1)}</legend>
-                    <PlayerFields academyOffer={academyOffer} prefix={`player_${id}_`} campuses={campuses} tournaments={tournaments} initialService={initialService} initialActivityId={initialActivityId} familyPlayers={familyPlayers} verified={verified} />
+                    <PlayerFields academyOffer={academyOffer} prefix={`player_${id}_`} campuses={campuses} tournaments={tournaments} initialService={entryService} initialActivityId={entryActivity} familyPlayers={familyPlayers} verified={verified} />
                     {translate(players.length > 1 && <Button type="button" variant="outline" className="min-h-11" onClick={() => { const remaining = players.filter((value) => value !== id); setPlayers(remaining); updateSummary(remaining) }}>{translate("Quitar jugador ")}{translate(index + 1)}</Button>)}
                 </fieldset>))}
                 <Button type="button" variant="outline" disabled={pending || players.length >= 6} className="min-h-12 w-full border-gold text-navy" onClick={() => { setPlayers([...players, nextPlayer]); setNextPlayer(nextPlayer + 1); updateSummary([...players, nextPlayer]) }}>{translate("Añadir otro hijo/a")}</Button>
@@ -185,9 +179,42 @@ function Field({ label, ...props }: ComponentProps<typeof Input> & { label: stri
     return <div><label htmlFor={id} className="text-sm font-bold text-slate-700">{translate(label)}</label><DraftInput styled id={id} {...props} className="mt-2 h-11 border-slate-300" /></div>
 }
 
+function VerifyEmail() {
+    const t = useT()
+    const router = useRouter()
+    const draft = useFormDraft()
+    const [checking, setChecking] = useState(false)
+    const [refreshing, startTransition] = useTransition()
+    const [message, setMessage] = useState('')
+    async function check() {
+        setChecking(true)
+        setMessage('')
+        try {
+            await draft.flush()
+            const response = await fetch('/api/enrollment/session', { cache: 'no-store' })
+            if (!response.ok) throw Error()
+            if (!(await response.json()).verified) {
+                setMessage(t('Aún no detectamos la verificación. Abre el enlace del correo en este mismo navegador o inicia sesión aquí y vuelve a comprobarlo.'))
+                return
+            }
+            setMessage(t('Correo verificado. Recuperando tu formulario…'))
+            startTransition(() => router.refresh())
+        } catch {
+            setMessage(t('No se pudo comprobar la sesión. Mantén esta pestaña abierta y vuelve a intentarlo.'))
+        } finally { setChecking(false) }
+    }
+    return <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
+        <p>{t('Para combinar actividades o solicitar torneos, verifica tu correo en este mismo navegador.')}</p>
+        <a href="/inscripcion?access=1" target="_blank" rel="noopener noreferrer" className="inline-block font-bold underline">{t('Entrar o verificar correo en otra pestaña')}</a>
+        <button type="button" className="block rounded-lg border bg-white p-3 font-bold" disabled={checking || refreshing} onClick={check}>
+            {checking || refreshing ? t('Comprobando…') : t('Ya he verificado mi correo')}
+        </button>
+        {message && <p role="status" className="font-semibold">{message}</p>}
+    </div>
+}
+
 function PlayerFields({ academyOffer, prefix, campuses, tournaments, initialService, initialActivityId, familyPlayers, verified }: { academyOffer: AcademyOffer; prefix: string; campuses: CampusOffer[]; tournaments: TournamentOffer; initialService: EnrollmentService; initialActivityId: string; familyPlayers: FamilyPlayer[]; verified: boolean }) {
     const translate = useT()
-    const router = useRouter()
     const [services, setServices] = useDraftState<EnrollmentService[]>(`${prefix}services`, [initialService], values => values.every(value => ['academy','campus','tournament'].includes(value)))
     const [selectedChild, setSelectedChild] = useDraftState<string>(`${prefix}child`, '', id => !id || familyPlayers.some(c => c.id === id))
     const child = familyPlayers.find(c => c.id === selectedChild)
@@ -198,7 +225,7 @@ function PlayerFields({ academyOffer, prefix, campuses, tournaments, initialServ
         <fieldset><legend className="font-bold">¿A qué quieres apuntarlo? Puedes marcar las tres opciones.</legend><div className="mt-3 grid gap-3 sm:grid-cols-3">{(Object.keys(serviceLabels) as EnrollmentService[]).map(item => <label key={item} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 ${services.includes(item)?'border-gold bg-gold/10':'border-slate-200'}`}><input name={prefix+item} type="checkbox" checked={services.includes(item)} onChange={e=>setServices(e.target.checked?[...services,item]:services.filter(s=>s!==item))}/><span className="font-bold">{translate(serviceLabels[item])}</span></label>)}</div></fieldset>
         {services.includes('academy') && <AcademySelection prefix={prefix} offer={academyOffer}/>}
         {services.includes('campus') && <CampusFields prefix={prefix+'campus_'} campuses={campuses} initialId={initialActivityId}/>}
-        {!verified && (services.includes('tournament') || services.length > 1) && <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4"><p>Para combinar actividades o solicitar torneos, verifica primero tu correo. Tus datos de este formulario se mantienen en esta pestaña.</p><a href="/inscripcion?access=1" target="_blank" rel="noopener noreferrer" className="inline-block font-bold underline">Entrar o verificar correo en otra pestaña</a><button type="button" className="block rounded-lg border bg-white p-3 font-bold" onClick={()=>router.refresh()}>Ya he verificado mi correo</button></div>}
+        {!verified && (services.includes('tournament') || services.length > 1) && <VerifyEmail />}
         {services.includes('tournament') && <>
             <TournamentFields prefix={prefix+'tournament_'} offer={tournaments} initialId={initialActivityId}/>
         </>}

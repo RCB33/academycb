@@ -1850,5 +1850,16 @@
   "Secretaría revisará la talla y el número de pie y coordinará la entrega de la equipación.": "The academy office will check your kit and shoe sizes and arrange delivery.",
   "Equipación · ya la tengo, pendiente de comprobar": "Kit · already owned, awaiting confirmation",
   "Equipación · pago único": "Kit · one-off payment",
-  "No se pudo cargar la equipación de Academia. Recarga el formulario o contacta con Secretaría.": "The Academy kit could not be loaded. Reload the form or contact the academy office."
+  "No se pudo cargar la equipación de Academia. Recarga el formulario o contacta con Secretaría.": "The Academy kit could not be loaded. Reload the form or contact the academy office.",
+  "Para recuperar el borrador, abre el formulario en el navegador donde empezaste. Si sigue abierto, pulsa «Ya he verificado mi correo».": "To recover your draft, open the form in the browser you started in. If it is still open, tap “I have verified my email”.",
+  "Puedes recuperar tu borrador durante 24 horas en este navegador mientras mantengas la sesión.": "You can resume your draft for 24 hours in this browser while this session remains active.",
+  "La sesión o el borrador han cambiado en otra pestaña.": "The session or draft has changed in another tab.",
+  "Volver a abrir el formulario": "Reopen the form",
+  "Aún no detectamos la verificación. Abre el enlace del correo en este mismo navegador o inicia sesión aquí y vuelve a comprobarlo.": "We could not confirm verification yet. Open the email link in this browser or sign in here and check again.",
+  "Correo verificado. Recuperando tu formulario…": "Email verified. Restoring your form…",
+  "No se pudo comprobar la sesión. Mantén esta pestaña abierta y vuelve a intentarlo.": "We could not check your session. Keep this tab open and try again.",
+  "Para combinar actividades o solicitar torneos, verifica tu correo en este mismo navegador.": "To combine activities or sign up for tournaments, verify your email in this browser.",
+  "Entrar o verificar correo en otra pestaña": "Sign in or verify your email in another tab",
+  "Ya he verificado mi correo": "I have verified my email",
+  "Comprobando…": "Checking…"
 }

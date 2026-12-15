@@ -4,13 +4,15 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { CircleCheck, KeyRound, Loader2, Mail } from 'lucide-react'
 import { LanguageSwitcher, useLocale } from '@/lib/i18n/client'
+import { useHydrated } from '@/components/forms/use-hydrated'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 const messages = {
     es: {
-        newLink: 'Volver a la inscripción y pedir otro enlace', first: 'Es mi primera vez', reset: 'Recuperar mi contraseña', requestIntro: 'Escribe el correo que usaste al inscribirte. Te enviaremos un código para elegir tu contraseña.', send: 'Enviarme un código', confirmed: 'Correo confirmado', saveContinue: 'Guardar y continuar',
+        inbox: 'Revisa tu correo', received: 'Ya tengo el código', edit: 'Corregir el correo',
+        newLink: 'Volver a la inscripción y pedir otro enlace', first: 'Es mi primera vez', reset: 'Recuperar mi contraseña', requestIntro: 'Escribe el correo de la inscripción para solicitar un código. Cuando lo recibas podrás elegir tu contraseña.', send: 'Enviarme un código', confirmed: 'Correo confirmado', saveContinue: 'Guardar y continuar',
         linkIntro: 'Comprueba que este es tu correo y continúa para elegir tu contraseña.', continue: 'Continuar',
         title: 'Tu acceso a Academy', codeStep: '1. Verifica tu email', passwordStep: '2. Crea tu contraseña',
         intro: 'Escribe el email de la inscripción y el código que has recibido. Después crearás tu contraseña personal.',
@@ -20,7 +22,8 @@ const messages = {
         save: 'Guardar mi contraseña', request: 'Enviar un nuevo código a este email', back: 'Volver al inicio de sesión',
         sending: 'Enviando…', checking: 'Comprobando…', saving: 'Guardando…',
         saved: '¡Contraseña guardada!', savedIntro: 'Tu contraseña se ha guardado correctamente. A partir de ahora puedes acceder cuando quieras con tu email y esta contraseña.', enter: 'Entrar en mi portal', accessEmail: 'Tu email de acceso',
-        sent: 'Si este email tiene acceso habilitado a Academy, recibirá un código. Si aún no te has inscrito, completa primero la inscripción. Revisa también spam.',
+        sent: 'Si el correo está vinculado a un jugador o a una cuenta del equipo, podrás recibir un código. Revisa también el spam.',
+        missing: '¿No llega el código?', help: 'Comprueba que usas el correo de la inscripción. Si ya enviaste la solicitud, pide a Academy que revise el acceso familiar antes de repetirla.', contact: 'Contactar con Academy',
         registration: '¿Aún no te has inscrito? Completar inscripción',
         emailRequired: 'Escribe un email válido para recibir el código.', mismatch: 'Las contraseñas no coinciden.',
         invalid_code: 'El código no es válido, ha caducado o ya se ha usado. Comprueba el email y el último código recibido, o solicita uno nuevo.',
@@ -32,7 +35,8 @@ const messages = {
         invalid_request: 'Revisa el email, el código y las contraseñas. La contraseña debe tener entre 8 y 72 caracteres.',
     },
     ca: {
-        newLink: 'Tornar a la inscripció i demanar un altre enllaç', first: 'És la meva primera vegada', reset: 'Recuperar la contrasenya', requestIntro: 'Escriu el correu que vas fer servir per inscriure’t. T’enviarem un codi per triar la contrasenya.', send: 'Envia’m un codi', confirmed: 'Correu confirmat', saveContinue: 'Desar i continuar',
+        inbox: 'Revisa el correu', received: 'Ja tinc el codi', edit: 'Corregir el correu',
+        newLink: 'Tornar a la inscripció i demanar un altre enllaç', first: 'És la meva primera vegada', reset: 'Recuperar la contrasenya', requestIntro: 'Escriu el correu de la inscripció per demanar un codi. Quan el rebis podràs triar la contrasenya.', send: 'Envia’m un codi', confirmed: 'Correu confirmat', saveContinue: 'Desar i continuar',
         linkIntro: 'Comprova que aquest és el teu correu i continua per triar la contrasenya.', continue: 'Continuar',
         title: 'El teu accés a Academy', codeStep: '1. Verifica el teu email', passwordStep: '2. Crea la teva contrasenya',
         intro: 'Escriu l’email de la inscripció i el codi que has rebut. Després crearàs la teva contrasenya personal.',
@@ -42,7 +46,8 @@ const messages = {
         save: 'Desar la meva contrasenya', request: 'Enviar un nou codi a aquest email', back: 'Tornar a l’inici de sessió',
         sending: 'Enviant…', checking: 'Comprovant…', saving: 'Desant…',
         saved: 'Contrasenya desada!', savedIntro: 'La teva contrasenya s’ha desat correctament. A partir d’ara pots accedir quan vulguis amb el teu email i aquesta contrasenya.', enter: 'Entrar al meu portal', accessEmail: 'El teu email d’accés',
-        sent: 'Si aquest correu té accés habilitat a Academy, rebrà un codi. Si encara no t’has inscrit, completa primer la inscripció. Revisa també el correu brossa.',
+        sent: 'Si el correu està vinculat a un jugador o a un compte de l’equip, podràs rebre un codi. Revisa també el correu brossa.',
+        missing: 'No arriba el codi?', help: 'Comprova que fas servir el correu de la inscripció. Si ja has enviat la sol·licitud, demana a Academy que revisi l’accés familiar abans de repetir-la.', contact: 'Contactar amb Academy',
         registration: 'Encara no t’has inscrit? Completar la inscripció',
         emailRequired: 'Escriu un email vàlid per rebre el codi.', mismatch: 'Les contrasenyes no coincideixen.',
         invalid_code: 'El codi no és vàlid, ha caducat o ja s’ha utilitzat. Comprova l’email i l’últim codi rebut, o demana’n un de nou.',
@@ -54,7 +59,8 @@ const messages = {
         invalid_request: 'Revisa l’email, el codi i les contrasenyes. La contrasenya ha de tenir entre 8 i 72 caràcters.',
     },
     en: {
-        newLink: 'Return to registration and request a new link', first: 'First time here', reset: 'Reset my password', requestIntro: 'Enter your registration email. We’ll send you a code so you can choose a password.', send: 'Send me a code', confirmed: 'Email confirmed', saveContinue: 'Save and continue',
+        inbox: 'Check your email', received: 'I have the code', edit: 'Correct the email address',
+        newLink: 'Return to registration and request a new link', first: 'First time here', reset: 'Reset my password', requestIntro: 'Enter your registration email to request a code. Once it arrives you can choose your password.', send: 'Send me a code', confirmed: 'Email confirmed', saveContinue: 'Save and continue',
         linkIntro: 'Check that this is your email and continue to choose your password.', continue: 'Continue',
         title: 'Your Academy access', codeStep: '1. Verify your email', passwordStep: '2. Create your password',
         intro: 'Enter the email used for registration and the code you received. Then create your personal password.',
@@ -64,7 +70,8 @@ const messages = {
         save: 'Save my password', request: 'Send a new code to this email', back: 'Back to sign in',
         sending: 'Sending…', checking: 'Checking…', saving: 'Saving…',
         saved: 'Password saved!', savedIntro: 'Your password has been saved successfully. From now on, you can sign in whenever you like with your email and this password.', enter: 'Enter my portal', accessEmail: 'Your sign-in email',
-        sent: 'If this email has Academy access enabled, it will receive a code. Check your spam folder too. Use the latest recovery email you receive.',
+        sent: 'You can receive a code if the email is linked to a player or a staff account. Check your spam folder too.',
+        missing: 'No code yet?', help: 'Check that you used your registration email. If you already applied, ask Academy to check your family access before applying again.', contact: 'Contact Academy',
         registration: 'Not registered yet? Complete registration',
         emailRequired: 'Enter a valid email to receive the code.', mismatch: 'The passwords do not match.',
         invalid_code: 'The code is invalid, expired or already used. Check your email and the latest code, or request a new one.',
@@ -79,6 +86,7 @@ const messages = {
 
 export function EmailCodeForm({ initialType, requestMode, next }: { initialType: 'invite' | 'recovery' | 'signup'; requestMode?: 'first' | 'reset'; next?: string }) {
     const t = messages[useLocale()]
+    const hydrated = useHydrated()
     const [type, setType] = useState(initialType)
     const [step, setStep] = useState<'request' | 'checking' | 'link' | 'code' | 'password' | 'complete'>(requestMode ? 'request' : 'checking')
     const [signupLinkError, setSignupLinkError] = useState(false)
@@ -97,7 +105,8 @@ export function EmailCodeForm({ initialType, requestMode, next }: { initialType:
 
     const openedFromEmail = useRef(false)
     useEffect(() => {
-        if (requestMode || openedFromEmail.current) return
+        if (requestMode) return
+        if (openedFromEmail.current) return
         const fragment = new URLSearchParams((window.location.hash || '').slice(1))
         const address = fragment.get('email') || ''
         const code = fragment.get('codigo') || ''
@@ -182,11 +191,11 @@ export function EmailCodeForm({ initialType, requestMode, next }: { initialType:
     async function sendCode() {
         if (inFlight.current || cooldown > 0) return
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError(t.emailRequired); return }
-        inFlight.current = true; setBusy(true); setError(''); setNotice(false)
+        inFlight.current = true; setBusy(true); setError('')
         try {
             const response = await fetch('/api/auth/request-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim().toLowerCase() }) })
             if (!response.ok) { setError(response.status === 429 ? t.rate_limit : t.unavailable); return }
-            setType('recovery'); setStep('code'); setToken(''); setNotice(true);
+            setType('recovery'); setStep('code'); setToken(''); setNotice(true)
             try { sessionStorage.setItem('academy-access-email', email.trim()) } catch {}
             setCooldown(60)
             // Keep the flow correct when a parent reloads or opens the newest email.
@@ -195,13 +204,35 @@ export function EmailCodeForm({ initialType, requestMode, next }: { initialType:
         finally { inFlight.current = false; setBusy(false) }
     }
 
+    if (!hydrated) return <main className="grid min-h-screen place-items-center bg-navy text-white"><p role="status">{t.checking}</p></main>
+    const waiting = step === 'code' && notice
+    const support = <aside className="mt-4 space-y-2 rounded-xl bg-slate-50 p-4 text-sm text-navy">
+        <strong className="block">{t.missing}</strong>
+        <p>{t.help}</p>
+        <a className="inline-block font-bold underline" href="https://wa.me/34691179600">{t.contact}</a>
+    </aside>
+    const resend = <Button type="button" variant="outline" disabled={busy || cooldown > 0} onClick={sendCode} className="min-h-12 h-auto w-full whitespace-normal py-3 text-navy">{busy ? t.sending : t.request}{cooldown > 0 ? ` (${cooldown}s)` : ''}</Button>
+
     return <main className="flex min-h-screen items-center justify-center bg-navy px-4 py-10">
         <div className="w-full max-w-md">
             <div className="mb-5 flex justify-end"><LanguageSwitcher /></div>
             <section className="rounded-3xl border border-white/15 bg-white p-6 shadow-2xl sm:p-8" aria-labelledby="code-access-title">
                 {step === 'complete' ? <CircleCheck aria-hidden="true" className="mb-5 h-16 w-16 rounded-full bg-emerald-50 p-3 text-emerald-600" /> : <KeyRound aria-hidden="true" className="mb-4 h-9 w-9 text-gold" />}
-                <h1 id="code-access-title" aria-live="polite" className="font-heading text-3xl font-black text-navy">{step === 'complete' ? t.saved : step === 'password' ? t.confirmed : step === 'request' ? (requestMode === 'reset' ? t.reset : t.first) : t.title}</h1>
-                {signupLinkError ? <div className="mt-5 space-y-4">
+                <h1 id="code-access-title" aria-live="polite" className="font-heading text-3xl font-black text-navy">{waiting ? t.inbox : step === 'complete' ? t.saved : step === 'password' ? t.confirmed : step === 'request' ? (requestMode === 'first' ? t.first : t.reset) : t.title}</h1>
+                {waiting ? <div className="mt-5 space-y-4">
+                    <p className="break-all font-semibold text-navy">{email}</p>
+                    <p role="status" className="text-sm text-slate-700">{t.sent}</p>
+                    <Button disabled={busy} onClick={() => { setNotice(false); setError('') }} className="min-h-12 w-full bg-gold font-bold text-navy">{t.received}</Button>
+                    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                    {resend}
+                    <button disabled={busy} className="min-h-11 w-full text-sm font-bold text-navy underline" onClick={() => {
+                        setNotice(false)
+                        setCooldown(0)
+                        setError('')
+                        setStep('request')
+                    }}>{t.edit}</button>
+                    {support}
+                </div> : signupLinkError ? <div className="mt-5 space-y-4">
                     <p role="alert" className="text-sm text-red-700">{error}</p>
                     <Link href={next || '/inscripcion?access=1'} className="flex min-h-12 items-center justify-center rounded-md bg-gold p-3 text-center font-bold text-navy">{t.newLink}</Link>
                 </div> : step === 'checking' ? <p className="mt-6 flex items-center gap-2"><Loader2 className="h-5 w-5 animate-spin" />{t.checking}</p> : step === 'complete' ? <div className="mt-6" role="status">
@@ -224,12 +255,13 @@ export function EmailCodeForm({ initialType, requestMode, next }: { initialType:
                             <div className="space-y-2"><Label htmlFor="confirm-password">{t.confirmation}</Label><Input id="confirm-password" type="password" autoComplete="new-password" minLength={8} maxLength={72} value={confirmation} onChange={e => setConfirmation(e.target.value)} required disabled={busy} /></div>
                         </>}
                         {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-                        {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{t.sent}</p>}
+
                         <Button disabled={busy} className="min-h-12 h-auto w-full whitespace-normal bg-gold py-3 font-bold text-navy hover:bg-gold/90">{busy && <Loader2 className="mr-2 h-4 w-4 shrink-0 animate-spin" />}{busy ? (step === 'request' ? t.sending : step === 'password' ? t.saving : t.checking) : step === 'request' ? t.send : step === 'link' ? t.continue : step === 'code' ? t.verify : type === 'signup' ? t.saveContinue : t.save}</Button>
-                        {step === 'code' && <Button type="button" variant="outline" disabled={busy || cooldown > 0} onClick={sendCode} className="min-h-12 h-auto w-full whitespace-normal py-3 text-navy">{t.request}{cooldown > 0 ? ` (${cooldown}s)` : ''}</Button>}
+                        {step === 'code' && resend}
                     </form>
                 </>}
-                {step === 'code' && !signupLinkError && <Link href="/inscripcion" className="mt-5 block text-center text-sm font-semibold text-navy underline">{t.registration}</Link>}
+                {step === 'code' && !notice && type === 'recovery' && support}
+                {step === 'code' && !notice && !signupLinkError && <Link href="/inscripcion" className="mt-5 block text-center text-sm font-semibold text-navy underline">{t.registration}</Link>}
                 {step !== 'complete' && <Link href="/portal" className="mt-6 block text-center text-sm font-semibold text-navy underline">{t.back}</Link>}
             </section>
         </div>

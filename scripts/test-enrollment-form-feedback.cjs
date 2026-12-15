@@ -11,7 +11,7 @@ function load(file) { if(cache[file])return cache[file];const m={exports:{}};new
  if(n==='react/jsx-runtime')return require(n)
  if(n==='next/navigation')return{useRouter:()=>({})}
  if(n==='@/lib/i18n/client')return{useT:()=>x=>x}
- if(n==='@/components/forms/form-draft')return{FormDraft:'draft',useDraftState:(_key,v)=>hooks.useState(v),useFormDraft:()=>({clear(){clears++}})}
+ if(n==='@/components/forms/form-draft')return{FormDraft:'draft',useDraftState:(_key,v)=>hooks.useState(v),useFormDraft:()=>({clear(){clears++},ready(){return true}})}
  if(n==='@/lib/form-validation')return load('src/lib/form-validation.ts')
  if(n==='@/lib/combined-enrollment')return{combinedFormData:fd=>Object.fromEntries(fd),combinedQuote:()=>({})}
  return new Proxy({}, {get:(_t,k)=>String(k)})
@@ -34,7 +34,7 @@ function field(label,valid=false,player='Jugador 1') {return{willValidate:true,v
  await submit({preventDefault(){},currentTarget:form});tree=render();assert.equal(posts.length,0);assert(find(tree,n=>n.props?.role==='alert'),'Persistent summary is rendered')
  birth.validity.valid=true;date.validity.valid=true
  let resolve;response=new Promise(r=>resolve=r);submit=find(tree,n=>n.type==='form').props.onSubmit
- const first=submit({preventDefault(){},currentTarget:form});const second=submit({preventDefault(){},currentTarget:form});assert.equal(posts.length,1,'Double tap is locked before rerender')
+ const first=submit({preventDefault(){},currentTarget:form});const second=submit({preventDefault(){},currentTarget:form});await Promise.resolve();assert.equal(posts.length,1,'Double tap is locked before rerender')
  resolve({json:async()=>({success:false,error:'Revisa el grupo.'})});await Promise.all([first,second]);tree=render();assert.equal(clears,0);assert(find(tree,n=>n.props?.role==='alert'&&n.props.children==='Revisa el grupo.'))
  form.fail=true;await find(tree,n=>n.type==='form').props.onSubmit({preventDefault(){},currentTarget:form});tree=render();assert.equal(find(tree,n=>n.props?.type==='submit').props.disabled,false,'Preparation failure releases button');assert.equal(posts.length,1)
  form.fail=false;response=Promise.resolve({json:async()=>({success:true,message:'Solicitud de prueba recibida'})});await find(tree,n=>n.type==='form').props.onSubmit({preventDefault(){},currentTarget:form});tree=render();assert.equal(clears,1);assert(!find(tree,n=>n.type==='form'));assert(find(tree,n=>n.props?.role==='status'))

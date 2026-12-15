@@ -38,7 +38,7 @@ export default async function InscripcionPage({ searchParams }: { searchParams: 
             <ShieldCheck aria-hidden="true" className="h-12 w-12 text-emerald-700" />
             <h1 className="text-3xl font-black text-navy">{translate('Correo verificado. Continúa tu inscripción.')}</h1>
             <p className="leading-relaxed text-slate-600">{translate('Verificar el correo crea tu acceso. La solicitud se envía cuando completas los datos del jugador y las actividades.')}</p>
-            <p className="rounded-xl bg-amber-50 p-4 text-sm leading-relaxed">{translate('Si tienes el formulario abierto en otra pestaña, vuelve a ella y pulsa «Ya he verificado mi correo» para conservar tu borrador.')}</p>
+            <p className="rounded-xl bg-amber-50 p-4 text-sm leading-relaxed">{translate('Para recuperar el borrador, abre el formulario en el navegador donde empezaste. Si sigue abierto, pulsa «Ya he verificado mi correo».')}</p>
             <Link href="/inscripcion" className="flex min-h-12 items-center justify-center rounded-xl bg-gold px-4 py-3 text-center font-bold text-navy">{translate('Abrir el formulario de inscripción')}</Link>
             <p className="text-sm text-slate-500">{translate('Usa este botón si ya no tienes el formulario abierto. No necesitas crear otra cuenta.')}</p>
         </main>

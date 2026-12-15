@@ -1,22 +1,19 @@
 'use client'
+import { useHydrated } from '@/components/forms/use-hydrated'
 import { useT } from '@/lib/i18n/client'
 import { useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
-import { FormDraft, useDraftState, useFormDraft } from '@/components/forms/form-draft'
 
 type AccessProps = { initialTournament?: string; returnTo?: "/inscripcion?verified=1" | `/torneos/${string}/inscripcion` }
-export function EventAccess(props: AccessProps) {
-  return <FormDraft storageKey="academy:draft:tournament-access"><AccessFields {...props} /></FormDraft>
-}
-function AccessFields({ initialTournament, returnTo }: AccessProps) {
+export function EventAccess({ initialTournament, returnTo }: AccessProps) {
   const translate = useT()
-  const [mode, setMode] = useDraftState<'existing'|'new'>('mode', 'new')
-  const [email, setEmail] = useDraftState<string>('email', '')
+  const hydrated = useHydrated()
+  const [mode, setMode] = useState<'existing'|'new'>('new')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const draft = useFormDraft()
   const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
   async function access(link: boolean) {
@@ -24,13 +21,21 @@ function AccessFields({ initialTournament, returnTo }: AccessProps) {
     setBusy(true); setMessage('')
     try {
       if (!email.trim()) throw new Error('Escribe tu correo electrónico.')
+      if (returnTo === '/inscripcion?verified=1') {
+        const binding = await fetch('/api/enrollment/session', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'bind', email: email.trim() }),
+        })
+        if (!binding.ok) throw new Error('No se pudo preparar la verificación. Revisa el correo e inténtalo de nuevo.')
+      }
       const next = returnTo || `/torneos/inscripcion${initialTournament ? `?torneo=${encodeURIComponent(initialTournament)}` : ''}`
       const { error } = link ? await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: mode === 'new', emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` } }) : await supabase.auth.signInWithPassword({ email: email.trim(), password })
       if (error) throw new Error(link ? 'No se pudo enviar el enlace. Comprueba el correo e inténtalo más tarde.' : 'Correo o contraseña incorrectos.')
       if (link) setMessage('Si el correo puede acceder, recibirás un enlace. Ábrelo en este mismo navegador para verificar tu cuenta y continuar. Revisa también la carpeta de spam.')
-      else { draft.clear(); if(returnTo) router.push(returnTo); else router.refresh() }
+      else { if(returnTo) router.push(returnTo); else router.refresh() }
     } catch (e) { setMessage(e instanceof Error ? e.message : 'No se pudo acceder.') } finally { setBusy(false) }
   }
+  if (!hydrated) return <p role="status" className="p-5 text-center">{translate('Preparando tu formulario…')}</p>
   return <section className="mx-auto mt-8 max-w-2xl rounded-3xl border bg-white p-5 shadow-sm sm:p-8">
     <h2 className="text-2xl font-black">{translate(returnTo ? 'Verifica tu correo para solicitar tus actividades' : 'Juega los torneos con Academy')}</h2>
     <p className="mt-3 text-sm leading-relaxed text-slate-600">{translate(returnTo?.startsWith('/torneos/') ? 'Verifica tu correo y continúa con los datos del jugador y la solicitud de plaza. Administración revisará tu inscripción.' : returnTo ? 'Usaremos una sola ficha del jugador para todas las actividades. Después de verificar tu correo, vuelve al formulario que tienes abierto.' : 'Para jugadores de Academy y de otros clubes, también sin equipo. No necesitas estar matriculado en la academia: solicita tu plaza y nosotros organizamos los equipos.')}</p>

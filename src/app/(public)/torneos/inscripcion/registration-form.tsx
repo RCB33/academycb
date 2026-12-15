@@ -20,7 +20,7 @@ import { EventRegistrationFiles } from '@/components/event-registration-files'
 type Family = Awaited<ReturnType<typeof getEventFamily>>
 const field = 'mt-1 block w-full rounded-lg border border-slate-300 bg-white p-3 text-base'
 export function EventRegistrationForm(props: ComponentProps<typeof EventRegistrationFields>) {
- return <FormDraft storageKey={`academy:draft:tournaments:${props.family.email}`}><EventRegistrationFields {...props} /></FormDraft>
+ return <FormDraft shared="tournaments" owner={props.family.email} storageKey={`academy:draft:tournaments:${props.family.email}`}><EventRegistrationFields {...props} /></FormDraft>
 }
 function EventRegistrationFields({ family, initialTournament, returnedAttempt }: { family: Family; initialTournament?: string; returnedAttempt?: string }) {
     const translate = useT()
@@ -44,10 +44,18 @@ function EventRegistrationFields({ family, initialTournament, returnedAttempt }:
     const form = new FormData(event.currentTarget)
     const value = (name: string) => String(form.get(name) || '')
     const payload = { payment_choice: value('payment_choice'), offer_version:family.catalog.version, request_id: requestId, child_id: selectedChild || null, child_name: value('child_name'), birth_date: value('birth_date'), guardian_name: value('guardian_name'), phone: value('phone'), club: value('club'), coach: value('coach'), category: value('category'), level: value('level'), tournaments: selected, owns_kit: ownsKit, shirt_size: value('shirt_size'), shorts_size: value('shorts_size'), socks_size: value('socks_size'), champions_clothing: value('champions_clothing') === 'yes', image_consent: value('image_consent') === 'yes', privacy_consent: form.has('privacy'), terms_consent: form.has('terms'), participation_consent: form.has('participation'), notes: value('notes') }
-    const result = await submitEventRegistration(payload)
-    setBusy(false)
-    if (result.error) setMessage(result.error)
-    else {setMessage('Solicitud recibida. Espera la validación de Academy antes de realizar la transferencia. Puedes adjuntar la ficha federativa en tu solicitud.'); setShowForm(false); draft.clear(); router.refresh()}
+    try {
+      if (!await draft.ready()) return
+      const result = await submitEventRegistration(payload)
+      if (result.error) setMessage(result.error)
+      else {
+        setMessage('Solicitud recibida. Espera la validación de Academy antes de realizar la transferencia. Puedes adjuntar la ficha federativa en tu solicitud.')
+        draft.clear()
+        setShowForm(false)
+        router.refresh()
+      }
+    } catch { setMessage('No se pudo confirmar el envío. Vuelve a intentarlo con los mismos datos.') }
+    finally { setBusy(false) }
   }
   return <div className="space-y-6"><a href="/inscripcion?service=tournament" className="block rounded-xl border border-gold bg-amber-50 p-4 font-bold text-navy">¿También Academia o Campus? Solicita las tres opciones en un solo formulario →</a><p className="rounded-xl bg-white p-4 text-sm">{translate("Cuenta verificada: ")}<strong>{translate(family.email)}</strong>{translate(". Tus inscripciones se guardan aquí; puedes volver cuando quieras.")}</p>
     {translate(message && <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-5">{translate(message)}</p>)}

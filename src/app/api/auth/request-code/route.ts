@@ -20,8 +20,13 @@ export async function POST(request: NextRequest) {
         const email = await eligiblePortalCodeEmail(input.data.email)
         if (email) {
             // Recovery never creates a user. Unknown/unlinked emails never reach Auth.
-            const { error } = await createRecoveryClient().auth.resetPasswordForEmail(email, { redirectTo: `${request.nextUrl.origin}/portal/codigo?type=recovery` })
-            if (error) throw new Error('Code delivery unavailable')
+            try {
+                const { error } = await createRecoveryClient().auth.resetPasswordForEmail(email, { redirectTo: `${request.nextUrl.origin}/portal/codigo?type=recovery` })
+                if (error) throw error
+            } catch {
+                // A provider error specific to an address must not disclose eligibility.
+                operationalLog('auth.unavailable', { source: 'portal', status: 503 })
+            }
         }
         // Same response: never disclose whether an email belongs to an Academy family.
         return NextResponse.json({ success: true }, { headers })

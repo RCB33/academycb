@@ -10,7 +10,7 @@ import { FormDraft, DraftInput, DraftSelect, DraftTextarea, useDraftState, useFo
 import { useT } from '@/lib/i18n/client'
 
 export function TravelTournamentForm(props: { offer: TravelTournamentOffer; family: FamilyContext }) {
-    return <FormDraft storageKey={`academy:travel:${props.offer.id}:${props.family.userId}`}><Fields {...props} /></FormDraft>
+    return <FormDraft shared={`travel:${props.offer.id}`} owner={props.family.email} storageKey={`academy:travel:${props.offer.id}:${props.family.userId}`}><Fields {...props} /></FormDraft>
 }
 function Fields({ offer, family }: { offer: TravelTournamentOffer; family: FamilyContext }) {
     const t = useT(), draft = useFormDraft()
@@ -30,6 +30,7 @@ function Fields({ offer, family }: { offer: TravelTournamentOffer; family: Famil
         sending.current = true; setBusy(true); setError('')
         const form = new FormData(event.currentTarget)
         try {
+            if (!await draft.ready()) return
             const result = await submitTravelTournament({
                 request_id: requestId, tournament_id: offer.id, offer_version: offer.version, plan_choice: plan, payment_choice: 'transfer',
                 child_id: child?.id || null, child_name: child?.full_name || form.get('child_name'), birth_date: child?.birth_date || form.get('birth_date'),
