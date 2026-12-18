@@ -103,5 +103,6 @@ do $$declare rid uuid; a public.billing_request_attempts;begin
  a:=reserve_billing_request(rid,'00000000-0000-0000-0000-000000000002','test',50500);
  if a.id is null then raise exception 'Cannot authorize prepared cash family';end if;
 end $$;
+\ir test-confirmed-stripe-method.sql
 rollback;
 select 'PASS parent self-service, ownership, consent boundary, paid months, siblings, duplicate clicks, manual history, gaps, RLS and reservation' as result;

@@ -1,3 +1,10 @@
+## Forma de pago tras la confirmación de Stripe — 18 de diciembre de 2026
+
+- La migración `20261218194807_sync_confirmed_academy_stripe_method` sincroniza únicamente `academy_memberships.agreed_payment_method`. Exige una solicitud de suscripción real activa, un intento activo con programación o suscripción identificada y estado de facturación activo o programado. En contratos mensuales antiguos espera la confirmación activa.
+- En las solicitudes familiares se usan los recibos recurrentes de cada matrícula. Se excluyen los pagos iniciales o sueltos, los vínculos cancelados y las fichas archivadas. No se recalculan pagos ni se cambia el histórico. Una baja posterior no implica un acuerdo de pago en efectivo.
+- La prueba local `scripts/test-parent-monthly-self-service.sql` incluye hermanos, reintentos, orden de eventos y exclusiones. La prueba `scripts/test-confirmed-stripe-method-rollback.sql` usa una familia ficticia en una transacción revertida. Simula la confirmación en la base de Academy sin contactar con Stripe. Tras la prueba se conservaron los 324 pagos y las huellas de solicitudes, intentos, conceptos y matrículas.
+- Para detener la sincronización, retirar en una migración los tres disparadores `sync_stripe_method_request`, `sync_stripe_method_attempt` y `sync_stripe_method_contract` de sus respectivas tablas y después la función privada. No revertir los acuerdos de familias en bloque.
+
 ## Registro de pago: alumno primero, conceptos después — 2 diciembre 2026
 
 - El diálogo general deja de mezclar todos los recibos en un desplegable. Primero se busca y selecciona un alumno; después aparecen solo sus meses/conceptos pendientes, con saldo, abono previo y vencimiento. Mensualidades muestran mes/año a partir de `covered_month`; matrícula y Plus se identifican por concepto. Una ficha o un recibo concreto conserva la selección del alumno.
