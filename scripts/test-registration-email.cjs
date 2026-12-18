@@ -4,6 +4,7 @@ const row={id:'11111111-1111-4111-8111-111111111111',recipient:'test@example.inv
 const db={rpc:async()=>({data:claimed?[row]:[],error:null}),from:()=>({update(value){updates.push(value);return {eq(){return {eq:async()=>({error:null})}}}}})}
 function load(file){const m={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports,name=>{
  if(name==='@/lib/registration-email-details')return {registrationEmailDetails:async()=>details}
+ if(name==='@/lib/family-whatsapp-groups')return load('src/lib/family-whatsapp-groups.ts')
  if(name==='@/lib/operational-log')return load('src/lib/operational-log.ts')
  if(name==='server-only')return {}
  if(name==='@/lib/supabase/admin')return {createAdminClient:()=>db}
@@ -26,6 +27,12 @@ try {
  claimed=true
  details={subject:'¡Enhorabuena, <Alex>!',message:'Plaza aceptada. Importe pendiente: 75 €.',welcome:true,familyAccess:'invited'}
  await deliverRegistrationEmail(row.id)
+ const { familyWhatsAppGroups } = load('src/lib/family-whatsapp-groups.ts')
+ assert.equal(familyWhatsAppGroups.length,2)
+ for(const group of familyWhatsAppGroups){
+   assert.ok(payload.html.includes('href="'+group.href.replaceAll('&','&amp;')+'"'))
+   assert.ok(payload.text.includes(group.label+': '+group.href))
+ }
  assert.match(payload.html,/email\/bienvenida-academy-v1.gif/)
  assert.match(payload.html,/&lt;Alex&gt;/)
  assert.match(payload.html,/Importe pendiente: 75 €/)
@@ -35,7 +42,8 @@ try {
  assert.doesNotMatch(payload.html,/MUESTRA|vista previa/i)
  details=null
  await deliverRegistrationEmail(row.id)
- assert.doesNotMatch(payload.html,/bienvenida-academy-v1.gif|TU PLAZA ESTÁ ACEPTADA/)
+ assert.doesNotMatch(payload.text,/chat\.whatsapp\.com/)
+ assert.doesNotMatch(payload.html,/chat\.whatsapp\.com|bienvenida-academy-v1.gif|TU PLAZA ESTÁ ACEPTADA/)
  claimed=true;fail=true;await deliverRegistrationEmail(row.id);assert.equal(updates.at(-1).status,'failed');assert.equal(updates.at(-1).last_error,'provider_http_503')
  const sentBeforeMissingKey=calls
  delete process.env.RESEND_API_KEY;await deliverRegistrationEmail(row.id);assert.equal(calls,sentBeforeMissingKey);assert.equal(updates.at(-1).last_error,'missing_api_key')

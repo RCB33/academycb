@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { PortalNavigationIcon } from './navigation-icon'
-import { Home, Calendar as CalendarIcon, ChevronLeft, ChevronRight, ChevronUp, FileText, User, Download, ShoppingBag, Video, Store, MessageSquare, Heart, Trophy, X, LogOut } from 'lucide-react'
+import { Home, Calendar as CalendarIcon, ChevronLeft, ChevronRight, ChevronUp, FileText, User, Download, ShoppingBag, Video, Store, MessageCircle, MessageSquare, Heart, Trophy, X, LogOut } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { NotificationBell } from '@/components/ui/notification-bell'
 import { PortalPlayerSwitcher } from '@/components/portal/player-switcher'
@@ -15,6 +15,7 @@ const NAV_ITEMS = [
     { href: '/portal/dashboard', label: 'Inicio', icon: Home },
     { href: '/portal/actividades', label: 'Mis actividades', icon: Trophy },
     { href: '/portal/comunicados', label: 'Comunicados', icon: MessageSquare },
+    { href: '/portal/grupos-whatsapp', label: 'Grupos de WhatsApp', icon: MessageCircle },
     { href: '/portal/muro', label: 'Muro Academy', icon: Heart },
     { href: '/portal/profile', label: 'Mi Perfil', icon: User },
     { href: '/portal/calendario', label: 'Mi Calendario', icon: CalendarIcon },

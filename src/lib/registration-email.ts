@@ -2,7 +2,8 @@ import { operationalLog } from '@/lib/operational-log'
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { registrationEmailDetails } from '@/lib/registration-email-details'
-import { renderCommunicationEmail } from '@/lib/communication-email'
+import { familyWhatsAppGroups } from '@/lib/family-whatsapp-groups'
+import { escapeHtml, renderCommunicationEmail } from '@/lib/communication-email'
 import { registrationEmailContent } from '@/lib/registration-email-content'
 
 // Internal helper, never a public server action. Failure cannot undo a saved request.
@@ -26,7 +27,19 @@ export async function deliverRegistrationEmail(id: string) {
     try {
       if (!process.env.RESEND_API_KEY) { failure = 'missing_api_key'; throw new Error(failure) }
       const details=await registrationEmailDetails(row.source_type,row.source_id,row.event_kind,row.recipient)
-      const content=details?{subject:details.subject,text:details.message+(details.familyAccess&&details.familyAccess!=='pending'?`\n\nTu email de acceso: ${row.recipient}`:''),html:renderCommunicationEmail(details.subject,details.message,details.action,details.familyAccess?{email:row.recipient,status:details.familyAccess}:undefined,details.welcome)}:registrationEmailContent(row.source_type,row.event_kind)
+      const groups = details?.welcome ? familyWhatsAppGroups : []
+      const heading = 'Grupos de WhatsApp'
+      const invitation = 'Si quieres recibir los avisos de tu actividad, puedes unirte a su grupo. También encontrarás estas invitaciones en el Portal Familias.'
+      const groupsText = groups.length ? ['', '', heading, invitation, ...groups.map(g => g.label + ': ' + g.href)].join('\n') : ''
+      const groupsHtml = groups.length ? `<h2 style="margin:24px 0 8px;color:#10294a;font-size:19px">${heading}</h2><p>${invitation}</p>${groups.map(g =>
+        `<p><a style="color:#10294a;font-weight:bold" href="${escapeHtml(g.href)}">${escapeHtml(g.label)}</a></p>`
+      ).join('')}` : ''
+      const access = details?.familyAccess ? {email:row.recipient,status:details.familyAccess} : undefined
+      const content = details ? {
+        subject: details.subject,
+        text: details.message + (access && access.status !== 'pending' ? `\n\nTu email de acceso: ${row.recipient}` : '') + groupsText,
+        html: renderCommunicationEmail(details.subject,details.message,details.action,access,details.welcome,groupsHtml),
+      } : registrationEmailContent(row.source_type,row.event_kind)
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST', signal: AbortSignal.timeout(8000),
         headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': `registration-${row.id}` },
