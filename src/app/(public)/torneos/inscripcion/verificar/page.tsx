@@ -43,7 +43,7 @@ export default function VerifyTournamentAccess() {
             setBusy(false)
         }
     }
-    return <main className="mx-auto w-full max-w-lg px-4 py-14">
+    return <div className="mx-auto w-full max-w-lg px-4 py-14">
         <h1 className="text-3xl font-bold text-navy">Inscripción a torneos</h1>
         <p className="mt-3 text-slate-600">Escribe el correo donde has recibido el enlace para abrir las inscripciones de tu familia.</p>
         <form className="my-6 space-y-4" onSubmit={verify}>
@@ -53,5 +53,5 @@ export default function VerifyTournamentAccess() {
             <p role="status" className="text-sm text-red-700">{error}</p>
         </form>
         <Link href="/torneos/inscripcion" className="underline">Solicitar otro enlace</Link>
-    </main>
+    </div>
 }

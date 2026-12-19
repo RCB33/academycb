@@ -17,7 +17,7 @@ export default async function ShopPage() {
 
     const products = await getPublicProducts()
     return (
-        <main className="min-h-screen bg-white pt-20">
+        <div className="min-h-screen bg-white pt-20">
             {/* Small header/spacing to account for the fixed navbar */}
             <div className="bg-navy py-12">
                 <div className="container text-center">
@@ -28,6 +28,6 @@ export default async function ShopPage() {
             </div>
 
             <ShopSection products={products} />
-        </main>
+        </div>
     )
 }

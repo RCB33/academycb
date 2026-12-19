@@ -59,7 +59,7 @@ export default async function TournamentDetailPage({ params }: { params: Promise
                 </div>
             </section>
 
-            <main className="container py-16 md:py-24">
+            <div className="container py-16 md:py-24">
                 <div className="grid gap-10 lg:grid-cols-[1fr_22rem]">
                     <div>
                         {translate(tournament.public_summary && <p className="max-w-3xl text-xl leading-relaxed text-slate-200 md:text-2xl">{translate(tournament.public_summary)}</p>)}
@@ -78,7 +78,7 @@ export default async function TournamentDetailPage({ params }: { params: Promise
                         <p className="mt-5 flex gap-2 text-xs leading-relaxed text-navy/70"><CheckCircle2 className="h-4 w-4 shrink-0" /> {translate(" Secretaría confirmará disponibilidad y siguientes pasos.")}</p>
                     </aside>
                 </div>
-            </main>
+            </div>
         </div>
     )
 }

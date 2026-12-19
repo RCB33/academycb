@@ -19,5 +19,5 @@ export default async function EnrollmentStatusPage({ searchParams }: { searchPar
     const state = await getFamilyOnboardingState()
     const continuation = registrationReturnPath((await searchParams).continuar || null)
     if (state === 'start' && continuation) redirect(continuation)
-    return <main className="bg-slate-50 px-4 py-10"><FamilyOnboarding state={state} locale={await getLocale()} /></main>
+    return <div className="bg-slate-50 px-4 py-10"><FamilyOnboarding state={state} locale={await getLocale()} /></div>
 }

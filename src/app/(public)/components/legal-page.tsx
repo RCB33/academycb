@@ -6,7 +6,7 @@ export async function LegalPage({ title, updated = '13 de julio de 2026', lang, 
     const translate = await getT()
 
     return (
-        <main className="bg-slate-50 py-16 md:py-24">
+        <div className="bg-slate-50 py-16 md:py-24">
             <article lang={lang} className="container max-w-4xl rounded-2xl border bg-white p-7 shadow-sm md:p-12">
                 <h1 className="font-heading text-4xl font-bold text-navy md:text-5xl">{translate(title)}</h1>
                 <p className="mt-3 text-sm text-slate-500">{translate("Última actualización: ")}{translate(updated)}</p>
@@ -14,6 +14,6 @@ export async function LegalPage({ title, updated = '13 de julio de 2026', lang, 
                     {translate(children)}
                 </div>
             </article>
-        </main>
+        </div>
     )
 }
