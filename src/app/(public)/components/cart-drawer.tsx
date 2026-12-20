@@ -225,31 +225,31 @@ export default function CartDrawer() {
                                                     <span className="shrink-0 font-heading font-bold text-primary">{translate(item.price.toFixed(2))}{translate("€")}</span>
                                                 </div>
                                                 <p className="mt-1 break-words text-sm text-slate-600">{translate(item.variant_type === 'color' ? 'Color' : 'Talla')}: {item.size}</p>
-                                                <div className="flex items-center gap-4 mt-3">
-                                                    <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden h-8">
+                                                <div className="flex flex-wrap items-center gap-2 mt-3">
+                                                    <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden">
                                                         <button
                                                             disabled={loading}
-                                                            aria-label="Reducir cantidad"
+                                                            aria-label={translate("Reducir cantidad")}
                                                             onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                                                            className="px-2 hover:bg-gray-50 text-gray-500 border-r"
+                                                            className="grid size-11 place-items-center border-r text-gray-600 hover:bg-gray-50 disabled:opacity-50"
                                                         >
-                                                            <Minus className="h-3 w-3" />
+                                                            <Minus aria-hidden className="size-4" />
                                                         </button>
                                                         <span className="px-3 text-sm font-bold text-navy w-8 text-center">{translate(item.quantity)}</span>
                                                         <button
                                                             disabled={loading || item.quantity >= Math.min(item.availableStock ?? 0, 20)}
-                                                            aria-label="Aumentar cantidad"
+                                                            aria-label={translate("Aumentar cantidad")}
                                                             onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                                                            className="px-2 hover:bg-gray-50 text-gray-500 border-l"
+                                                            className="grid size-11 place-items-center border-l text-gray-600 hover:bg-gray-50 disabled:opacity-50"
                                                         >
-                                                            <Plus className="h-3 w-3" />
+                                                            <Plus aria-hidden className="size-4" />
                                                         </button>
                                                     </div>
                                                     <button
                                                         disabled={loading}
-                                                        aria-label="Quitar artículo"
+                                                        aria-label={translate("Quitar artículo")}
                                                         onClick={() => removeItem(item.id)}
-                                                        className="text-gray-400 hover:text-red-500 transition-colors"
+                                                        className="grid size-11 place-items-center rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-600"
                                                     >
                                                         <Trash2 className="h-5 w-5" />
                                                     </button>
@@ -272,7 +272,13 @@ export default function CartDrawer() {
                                             <span>{translate("Subtotal")}</span>
                                             <span>{translate(totalPrice.toFixed(2))}{translate("€")}</span>
                                         </div>
-                                        <p className="text-sm text-gray-500 mb-6 font-sans">{translate(cardMode ? "Elige tus prendas y paga con tarjeta en Stripe. Recibirás por correo el detalle del pedido." : "Al enviar se reservarán las unidades disponibles. La academia coordinará la entrega y el pago; enviar el pedido no realiza ningún cargo.")}</p>
+                                        <p role="status" className="mb-6 font-sans text-sm text-gray-600">
+                                            {cardMode === undefined
+                                                ? translate("Consultando las opciones de pago…")
+                                                : cardMode
+                                                    ? translate("Elige tus prendas y paga con tarjeta en Stripe. Recibirás por correo el detalle del pedido.")
+                                                    : translate("Al enviar se reservarán las unidades disponibles. La academia coordinará la entrega y el pago; enviar el pedido no realiza ningún cargo.")}
+                                        </p>
                                         <Button
                                             onClick={async () => { if (await refreshAvailability() || sessionStorage.getItem('academy_order_attempt')) { setOrderError(''); setIsCheckout(true) } }}
                                             disabled={stockChecking || loading}

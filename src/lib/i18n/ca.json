@@ -1,4 +1,8 @@
 {
+  "Consultando las opciones de pago…": "Consultant les opcions de pagament…",
+  "Reducir cantidad": "Redueix la quantitat",
+  "Aumentar cantidad": "Augmenta la quantitat",
+  "Quitar artículo": "Treu l’article",
   "Elige tus prendas y paga con tarjeta en Stripe. Recibirás por correo el detalle del pedido.": "Tria les peces i paga amb targeta a Stripe. Rebràs el detall de la comanda per correu.",
   "Revisar pedido": "Revisar la comanda",
   "Probar pago con tarjeta": "Provar el pagament amb targeta",

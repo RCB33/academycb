@@ -1,4 +1,8 @@
 {
+  "Consultando las opciones de pago…": "Checking payment options…",
+  "Reducir cantidad": "Decrease quantity",
+  "Aumentar cantidad": "Increase quantity",
+  "Quitar artículo": "Remove item",
   "Elige tus prendas y paga con tarjeta en Stripe. Recibirás por correo el detalle del pedido.": "Choose your kit and pay by card with Stripe. Your order details will arrive by email.",
   "Revisar pedido": "Review order",
   "Probar pago con tarjeta": "Test card payment",
