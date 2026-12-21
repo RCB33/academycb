@@ -82,13 +82,12 @@ export default async function PublicLayout({
                             </a>}
                             <div className="flex max-[399px]:order-last max-[399px]:w-full max-[399px]:justify-end"><LanguageSwitcher /></div>
                             <HeaderCart />
-                            <Link href="/portal">
-                                <Button variant="outline" size="sm" className="hidden sm:flex border-white bg-white text-navy hover:bg-gray-100 hover:text-navy font-heading font-bold uppercase tracking-wide">
-                                    {translate("Acceso Familias")}</Button>
-                            </Link>
-                            <Link href="/inscripcion" className="hidden xl:block">
-                                <Button size="sm" className="bg-gold text-white hover:bg-gold-light hover:text-white">{translate("Inscribirse")}</Button>
-                            </Link>
+                            <Button asChild variant="outline" size="sm" className="hidden sm:flex border-white bg-white text-navy hover:bg-gray-100 hover:text-navy font-heading font-bold uppercase tracking-wide">
+                                <Link href="/portal">{translate("Acceso Familias")}</Link>
+                            </Button>
+                            <Button asChild size="sm" className="hidden xl:inline-flex bg-gold text-navy hover:bg-gold-light">
+                                <Link href="/inscripcion">{translate("Inscribirse")}</Link>
+                            </Button>
                             <MobileNavigation>
                                 <nav className="absolute right-0 top-12 w-56 rounded-xl border border-white/10 bg-navy p-3 shadow-2xl">
                                     {translate(navigation.map(([label, href]) => <Link key={href} href={href} className="block rounded-lg px-4 py-3 text-sm font-medium text-white hover:bg-white/10 hover:text-gold">{translate(label)}</Link>))}
