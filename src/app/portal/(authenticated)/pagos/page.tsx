@@ -85,9 +85,15 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
     const management=<div className="space-y-4">
         <MonthlyCardOption requests={(billingRequests||[]) as BillingRequest[]} mode={paymentMode} enabled={monthlyEnabled} now={now} locale={locale} viewOnly={Boolean(view)} legacyInProgress={Boolean(contracts?.some(c=>c.choice==='monthly'&&['creating','open','active'].includes(c.state)))} selfService={eligibleGuardians.length ? <div className="space-y-3">{eligibleGuardians.map(g => {
             const dues = academyPayments.filter(p => p.concept_code === 'monthly' && ['pending','failed'].includes(p.status)
+                && p.due_date && p.due_date >= today.slice(0,7) + '-01'
                 && candidates.some(m => m.id === p.ref_id && g.child_guardians?.some((cg: { child_id: string }) => cg.child_id === m.child_id)))
-            return <StartMonthlyCard key={g.id} guardianId={g.id} enabled={monthlyEnabled} locale={locale}
-                family={new Set(dues.map(p => p.child_id)).size > 1}
+            const players = (familyChildren.data || []).filter(c => dues.some(p => p.child_id === c.id)).map(c => ({
+                id: c.id as string, name: c.full_name as string,
+                starts: candidates.filter(m => m.child_id === c.id && dues.some(p => p.ref_id === m.id && p.due_date === m.start_date))
+                    .map(m => m.start_date as string).filter(date => date > today)
+            }))
+            return <StartMonthlyCard players={players} key={g.id} guardianId={g.id} enabled={monthlyEnabled} locale={locale}
+                family={players.length > 1}
                 currentMonthDue={dues.some(p => p.due_date?.slice(0,7) === today.slice(0,7))}
                 futureDue={dues.some(p => p.due_date && p.due_date.slice(0,7) > today.slice(0,7))}/>
         })}</div> : undefined}/>

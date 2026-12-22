@@ -50,6 +50,21 @@ const post=(o=origin,body={guardianId,owner_input:'forged-user',mode:'test',amou
  const response=await route.POST(post());assert.equal(response.status,200)
  assert.deepEqual(await response.json(),{url:'/portal/pagos/solicitud/'+data.requestId})
  assert.deepEqual(calls[0],['prepare_parent_monthly_billing',{owner_input:'verified-session-user',guardian_input:guardianId,mode_input:'live'}])
+ const children=[guardianId, data.requestId]
+ for(const body of [{guardianId,children,day:0},{guardianId,children,day:6},{guardianId,children:[guardianId,guardianId]},{guardianId,children:[],day:1},{guardianId,day:1},{guardianId,children:[guardianId],day:3}]) {
+    assert.equal((await route.POST(post(origin,body))).status,400)
+ }
+ assert.equal((await route.POST(post(origin,{guardianId,children,day:2,mode:'test',amount:3}))).status,200)
+ assert.deepEqual(calls.at(-1),['prepare_parent_monthly_choice',{owner_input:'verified-session-user',guardian_input:guardianId,mode_input:'live',children_input:children,day_input:2}])
+ assert.equal((await route.POST(post(origin,{guardianId,children:[guardianId]}))).status,200)
+ assert.equal(calls.at(-1)[1].day_input,null)
+ data={status:'selection_changed'}
+ assert.equal((await route.POST(post(origin,{guardianId,children,day:2}))).status,409)
+ data=false
+ assert.equal((await route.POST(post(origin,{discardPreview:guardianId}))).status,409)
+ data=true
+ assert.equal((await route.POST(post(origin,{discardPreview:guardianId}))).status,200)
+ assert.deepEqual(calls.at(-1),['discard_parent_monthly_preview',{owner_input:'verified-session-user',mode_input:'live',request_input:guardianId}])
  data={status:'no_future_dues'};assert.equal((await route.POST(post())).status,409)
  dbError={message:'private SQL details'};const failed=await route.POST(post());assert.equal(failed.status,409);assert.ok(!(await failed.text()).includes('private SQL'))
  console.log('PASS: eligibility, paid/prior-month exclusions, existing/live/test authorizations, authenticated guardian only, origin, verified email, feature gate, trusted identity/mode and review redirect. No Stripe calls or database writes.')

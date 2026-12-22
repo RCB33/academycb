@@ -53,6 +53,7 @@ savepoint admin_monthly_fixture;
 \ir ../supabase/migrations/20261203173229_admin_monthly_payment_window.sql
 \ir test-admin-monthly-window.sql
 rollback to savepoint admin_monthly_fixture;
+\ir ../supabase/migrations/20261222100713_parent_payment_choice.sql
 \ir test-family-monthly-start-dates.sql
 set local role service_role;
 do $$declare owner uuid:='00000000-0000-0000-0000-000000000002'; guardian uuid:='20000000-0000-0000-0000-000000000001'; result jsonb; rid uuid; digest text;begin

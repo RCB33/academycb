@@ -13,7 +13,7 @@ export default async function FamilyPortalUsagePage() {
         adminReadAll((from, to) => supabase.from('guardians').select('id,full_name,email,user_id,children:child_guardians(child:children(id,full_name,archived_at))').order('id').range(from, to)),
         adminReadAll((from, to) => supabase.from('profiles').select('id,role,full_name').order('id').range(from, to)),
         adminReadAll((from, to) => supabase.from('guardian_portal_activity').select('user_id,first_seen_at,last_seen_at').order('user_id').range(from, to)),
-        adminReadAll((from, to) => supabase.from('academy_memberships').select('id,child_id,status,plan_snapshot').order('id').range(from, to)),
+        adminReadAll((from, to) => supabase.from('academy_memberships').select('id,child_id,status,plan_snapshot,start_date,history_review_required,history_reviewed_at').order('id').range(from, to)),
         adminReadAll((from, to) => supabase.from('payments').select('id,child_id,ref_id,type,concept_code,status,due_date').eq('type','academy').order('id').range(from, to)),
         adminReadAll((from, to) => supabase.from('billing_requests').select('*,billing_request_items(*),billing_request_attempts(state,billing_status)').order('id').range(from, to)),
         adminReadAll((from, to) => supabase.from('academy_checkout_contracts').select('membership_id,mode,state,owner_id,choice,billing_status').order('id').range(from, to)),

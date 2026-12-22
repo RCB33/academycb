@@ -85,3 +85,14 @@ for (const state of ['ready','processing','active']) {
     assert.doesNotMatch(panel,/ha caducado|Solicitar nuevo enlace/)
     assert.equal((panel.match(/portal\/pagos\/solicitud/g)||[]).length,1)
 }
+const choicePlayers=[{name:'Ada',id:'a',starts:['2027-01-01']},{name:'Eva',id:'b',starts:['2027-02-02']}]
+const choiceCard=load('src/components/portal/start-monthly-card.tsx').StartMonthlyCard
+const choiceHtml=(players,locale='es')=>renderToStaticMarkup(React.createElement(choiceCard,{players,guardianId:'g',locale,enabled:true,family:players.length>1}))
+assert.match(choiceHtml(choicePlayers),/Día 2 · Recomendado/)
+assert.match(choiceHtml(choicePlayers),/Pagar por separado/)
+assert.match(choiceHtml(choicePlayers,'ca'),/Pagar per separat/)
+assert.match(choiceHtml(choicePlayers,'en'),/Pay separately/)
+assert.doesNotMatch(choiceHtml(choicePlayers.slice(0,1)),/Pagar por separado/)
+assert.match(choiceHtml([{...choicePlayers[0],starts:['2027-01-05']},{...choicePlayers[1],starts:['2027-01-10']}]),/Primera cuota al autorizar/)
+assert.doesNotMatch(render({requests:[{...monthlyOnly,state:'active'}]}),/Paga ahora/)
+assert.doesNotMatch(render({requests:[{...monthlyOnly,expires_at:'2026-10-01'}]}),/Paga ahora/)

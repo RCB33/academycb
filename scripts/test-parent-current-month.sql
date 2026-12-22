@@ -30,6 +30,8 @@ create function private.submit_combined_enrollment(uuid,uuid,text,jsonb) returns
 alter table auth.users add column email_confirmed_at timestamptz default now();
 \ir ../supabase/migrations/20261124173004_parent_monthly_self_service.sql
 \ir ../supabase/migrations/20261130201700_parent_current_month_payment.sql
+alter table public.academy_memberships add column history_review_required boolean default false, add column history_reviewed_at timestamptz;
+\ir ../supabase/migrations/20261222100713_parent_payment_choice.sql
 
 insert into auth.users(id) values('00000000-0000-0000-0000-000000000002');
 insert into profiles values('00000000-0000-0000-0000-000000000002','guardian');

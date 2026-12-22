@@ -9,3 +9,28 @@ export function AcceptBilling({id,totalCents,subscription,enabled,initial=false,
  {!enabled&&<p className="rounded-lg bg-amber-50 p-3 text-sm">Academy todavía no ha habilitado esta modalidad. No se ha cobrado ni autorizado nada. Contacta con secretaría.</p>}
  <button disabled={viewOnly || !enabled||!accepted||busy} className="rounded-lg bg-navy px-5 py-3 text-white disabled:opacity-50" onClick={async()=>{setBusy(true);setError('');try{const response=await fetch(`/api/billing/${id}/checkout`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accepted,totalCents})});const result=await response.json();if(!response.ok)throw Error(result.error);if(typeof result.url!=='string'||!result.url.startsWith('https://checkout.stripe.com/'))throw Error('Enlace no válido');window.location.assign(result.url)}catch(e){setError(e instanceof Error?e.message:'No se pudo continuar');setBusy(false)}}}>{busy?'Preparando…':subscription?(initial?(selectedMonths?'Pagar cuotas y activar mensualidades':monthlyOnly?'Pagar el importe inicial y activar mensualidades':INITIAL_PAYMENT_CTA):MONTHLY_PAYMENT_CTA):'Pagar de forma segura'}</button><p role="status" className="text-sm text-red-700">{error}</p></div>
 }
+
+export function DiscardPreview({ id }: { id: string }) {
+    const viewOnly = useViewOnly()
+    const [busy, setBusy] = useState(false)
+    const [error, setError] = useState('')
+    if (viewOnly) return null
+    return <div>
+        <button type="button" className="min-h-11 font-semibold text-navy underline" disabled={busy} onClick={async () => {
+            setBusy(true)
+            try {
+                const response = await fetch('/api/billing/monthly', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ discardPreview: id })
+                })
+                const result = await response.json()
+                if (!response.ok || !result.discarded) throw Error()
+                window.location.replace('/portal/pagos#payment-options')
+            } catch {
+                setError('No se pudo descartar esta revisión. Vuelve a Pagos y comprueba su estado.')
+                setBusy(false)
+            }
+        }}>Descartar esta revisión y volver a elegir</button>
+        {error && <p role="alert">{error}</p>}
+    </div>
+}

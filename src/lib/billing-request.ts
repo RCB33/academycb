@@ -1,4 +1,4 @@
-export type BillingItem = { payment_id: string; position: number; amount_cents: number; due_date: string; phase?: 'initial' | 'recurring'; snapshot: {type?:string; description?: string; covered_month?: string; child_id?: string; child_name?: string } }
+export type BillingItem = { payment_id: string; position: number; amount_cents: number; due_date: string; phase?: 'initial' | 'recurring'; snapshot: {due_date?: string; type?:string; description?: string; covered_month?: string; child_id?: string; child_name?: string } }
 export type BillingRequest = {
  source?: 'admin' | 'parent_monthly' | 'admin_monthly';
  id: string; child_id: string; guardian_id: string; kind: 'payment' | 'subscription'; mode: 'live' | 'test';
@@ -28,8 +28,12 @@ export function familyBilling(r: Pick<BillingRequest, 'billing_request_items'>) 
 export function billingItemLabel(item: BillingItem) {
  return [item.snapshot.child_name,item.snapshot.description].filter(Boolean).join(' · ')
 }
-export function billingSummary(r: BillingRequest) {
+export function billingSummary(r: BillingRequest, expired = false) {
  const {initial,initialCents}=billingParts(r),items=billingMonthly(r)
+ if(r.source==='parent_monthly' && (expired || r.state==='cancelled')) return 'Esta revisión ya no puede utilizarse para pagar.'
+ if(r.source==='parent_monthly' && ['active','completed','cancelling'].includes(r.state)) {
+  return [initial.length ? 'Importe inicial de '+euros(initialCents)+'.' : '', items.length ? 'Calendario de esta autorización · '+items.map(m=>m.due_date+' · '+euros(m.amount_cents)).join(' / ') : ''].filter(Boolean).join(' ')
+ }
  if(r.source==='admin_monthly') {
   const immediate=initial.length ? `Pagas ${euros(initialCents)} al completar Stripe por las cuotas de ${initial.map(i=>i.snapshot.covered_month).join(' y ')}.` : 'Al completar Stripe solo guardas la tarjeta.'
   const scheduled=items.length ? `Cobros automáticos de ${euros(items[0].amount_cents)} el ${items[0].due_date}${items.length>1?' y cada mes hasta el '+items.at(-1)!.due_date:''}.` : 'Este enlace es de pago único.'

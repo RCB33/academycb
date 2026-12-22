@@ -45,15 +45,17 @@ export function MonthlyCardOption({ requests, mode, enabled, now, legacyInProgre
             const active = request.state === 'active'
             const processing = request.state === 'processing'
             const cancelling = request.state === 'cancelling'
+            const names = [...new Set(request.billing_request_items.map(i => i.snapshot.child_name).filter(Boolean))]
             const initial = billingParts(request).initial.length > 0
             const label = active ? 'Ver mensualidades autorizadas' : processing ? 'Revisar autorización en curso' : cancelling ? 'Ver estado de la cancelación' : expired || !enabled ? 'Ver importes y fechas' : initial ? (billingParts(request).recurring.length ? 'Realizar primer pago y activar mensualidades' : request.source==='admin_monthly'?'Pagar las cuotas seleccionadas':'Pagar la última mensualidad') : 'Añadir tarjeta y activar mensualidades'
             return <article key={request.id} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
                 <h3 className="font-bold text-navy">{request.title}</h3>
+                {!!names.length && <p className="break-words text-sm font-semibold text-navy">{names.join(' · ')}</p>}
                 {active && <p className="flex items-center gap-2 text-sm font-semibold text-emerald-800"><ShieldCheck className="h-4 w-4 shrink-0" />{t('Tarjeta autorizada para estas mensualidades')}</p>}
                 {processing && <p className="text-sm font-semibold text-amber-800">{t('Tu autorización está en curso. Revisa su estado antes de iniciar otra.')}</p>}
                 {cancelling && <p className="text-sm font-semibold text-amber-800">{t('La cancelación está en curso. Contacta con secretaría para cambiar la forma de pago.')}</p>}
-                <p className="break-words text-sm leading-relaxed text-slate-600">{billingSummary(request)}</p>
-                {request.state === 'ready' && initial && <p className="text-sm font-semibold text-navy">{t('Este enlace incluye un primer pago al completar Stripe. Revisa el desglose antes de autorizarlo.')}</p>}
+                <p className="break-words text-sm leading-relaxed text-slate-600">{billingSummary(request, expired)}</p>
+                {request.state === 'ready' && !expired && initial && <p className="text-sm font-semibold text-navy">{t('Este enlace incluye un primer pago al completar Stripe. Revisa el desglose antes de autorizarlo.')}</p>}
                 {expired && <p className="text-sm text-amber-800">{t('Este enlace ha caducado. Solicita a secretaría que revise tus cuotas y lo renueve.')}</p>}
                 <Link href={`/portal/pagos/solicitud/${request.id}`} className={button}>{t(label)}</Link>
                 {expired && !viewOnly && <a href={contactUrl} target="_blank" rel="noopener noreferrer" className="block text-sm font-semibold text-navy underline">{t('Solicitar nuevo enlace por WhatsApp')}</a>}
@@ -61,7 +63,7 @@ export function MonthlyCardOption({ requests, mode, enabled, now, legacyInProgre
         })}
         {selfService && <div className="space-y-3 rounded-xl border border-gold/30 bg-white p-4">
             <p className="text-sm text-slate-700">{t('Puedes usar una sola tarjeta para todos tus hijos. Antes de autorizar verás el desglose por jugador, cuánto pagas hoy y el calendario de cobros mensuales.')}</p>
-            <p className="text-sm text-slate-600">{t('Si la incorporación es después del día 5, su primera cuota se paga al autorizar. Las demás mensualidades se agrupan en un solo cargo entre los días 1 y 5. Se excluyen matrícula, Plus y atrasos.')}</p>
+            <p className="text-sm text-slate-600">{t('Si la incorporación es después del día 5, su primera cuota se paga al autorizar. Los cobros mensuales se programan entre los días 1 y 5. Se excluyen matrícula, Plus y atrasos.')}</p>
             {viewOnly ? <p className="text-sm text-slate-500">{t('Vista de consulta: la autorización debe hacerla la familia desde su cuenta.')}</p> : selfService}
         </div>}
         {monthly.length === 0 && !selfService && (legacyInProgress

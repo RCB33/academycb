@@ -8,6 +8,7 @@ insert into payments(id,child_id,ref_id,amount,type,status,concept_code,covered_
  select gen_random_uuid(),m.child_id,m.id,75,'academy','pending','monthly',to_char(d,'YYYY-MM'),greatest(d::date,m.start_date),'Cuota'
  from academy_memberships m cross join lateral generate_series(date_trunc('month',m.start_date),m.end_date,interval '1 month') d;
 
+\ir test-parent-payment-choice.sql
 savepoint siblings;
 do $$
 declare
