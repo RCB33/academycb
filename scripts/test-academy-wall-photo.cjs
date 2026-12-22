@@ -1,8 +1,12 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), ts = require('typescript'), sharp = require('sharp')
+const wallPhotos = { exports: {} }
+new Function('exports', ts.transpileModule(fs.readFileSync('src/lib/wall-photos.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+}).outputText)(wallPhotos.exports)
 let uploads=[], inserts=[], removals=[], uploadError=null, insertError=null, denied=false
 const db={storage:{from(bucket){assert.equal(bucket,'community-wall');return {upload:async(...args)=>{uploads.push(args);return {error:uploadError}},remove:async(paths)=>{removals.push(paths);return {error:null}}}}},from(table){assert.equal(table,'community_posts');return {insert:async(row)=>{inserts.push(row);return {error:insertError}}}}}
 const m={exports:{}}
-new Function('module','exports','require',ts.transpileModule(fs.readFileSync('src/app/actions/community-wall.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText)(m,m.exports,name=>name==='@/lib/auth'?{requireAdmin:async()=>{if(denied)throw Error('Unauthorized');return {supabase:db,user:{id:'11111111-1111-4111-8111-111111111111'}}}}:name==='next/cache'?{revalidatePath(){}}:require(name))
+new Function('module','exports','require',ts.transpileModule(fs.readFileSync('src/app/actions/community-wall.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText)(m,m.exports,name=>name==='@/lib/wall-photos'?wallPhotos.exports:name==='@/lib/auth'?{requireAdmin:async()=>{if(denied)throw Error('Unauthorized');return {supabase:db,user:{id:'11111111-1111-4111-8111-111111111111'}}}}:name==='next/cache'?{revalidatePath(){}}:require(name))
 function data(file){const f=new FormData();f.set('body','Bienvenidas, familias Academy');if(file)f.set('photo',file);return f}
 ;(async()=>{
  const action=m.exports.createAcademyWallPost

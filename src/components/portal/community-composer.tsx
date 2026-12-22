@@ -2,8 +2,10 @@
 import { useT } from '@/lib/i18n/client'
 
 
-import { useEffect, useRef, useState, useTransition } from 'react'
-import { CheckCircle2, ImagePlus, Loader2, LockKeyhole, Send, ShieldCheck, Sparkles, Video, X } from 'lucide-react'
+import { useRef, useState, useTransition } from 'react'
+import { CheckCircle2, Loader2, LockKeyhole, Send, ShieldCheck, Sparkles } from 'lucide-react'
+import { WallPhotoPicker, appendWallPhotos, type WallSelection } from './wall-photo-picker'
+import { publishWallAlbum } from '@/app/actions/wall-album'
 import { createCommunityPost } from '@/app/actions/community-wall'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
@@ -39,10 +41,10 @@ export function CommunityComposer({ viewOnly = false, players, guardianId }: { v
     const translate = useT()
 
     const formRef = useRef<HTMLFormElement>(null)
-    const fileInputRef = useRef<HTMLInputElement>(null)
     const [pending, startTransition] = useTransition()
     const [selectedChildId, setSelectedChildId] = useState('')
-    const [selectedFile, setSelectedFile] = useState<File | null>(null)
+    const [selection, setSelection] = useState<WallSelection>({ id: '', files: [] })
+    const selectedFile = selection.files[0]
     const [message, setMessage] = useState<string | null>(null)
     const [isError, setIsError] = useState(false)
     const [uploading, setUploading] = useState(false)
@@ -50,47 +52,23 @@ export function CommunityComposer({ viewOnly = false, players, guardianId }: { v
     const [editingPermission, setEditingPermission] = useState(false)
     const selectedChild = players.find((child) => child.id === selectedChildId)
     const canShare = (child: Child) => (permissionOverrides[child.id] || child.consent_options).portal_internal
-    const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-
-    useEffect(() => {
-        if (!selectedFile) {
-            setPreviewUrl(null)
-            return
-        }
-        const url = URL.createObjectURL(selectedFile)
-        setPreviewUrl(url)
-        return () => URL.revokeObjectURL(url)
-    }, [selectedFile])
-
     if (!players.length) return null
-
-    function clearFile() {
-        setSelectedFile(null)
-        if (fileInputRef.current) fileInputRef.current.value = ''
-    }
-
-    function selectFile(file: File | null) {
-        setMessage(null)
-        setIsError(false)
-        if (!file) return
-        if (!getMediaDetails(file) || file.size > 20 * 1024 * 1024) {
-            setIsError(true)
-            setMessage('Selecciona una imagen o vídeo válido de hasta 20 MB.')
-            clearFile()
-            return
-        }
-        setSelectedFile(file)
-    }
 
     async function uploadSelectedMedia() {
         if (!selectedFile) return null
-        const media = getMediaDetails(selectedFile)
+        let file = selectedFile
+        if (!getMediaDetails(file)) {
+            const converted = new FormData()
+            await appendWallPhotos(converted, selection)
+            file = converted.get('photo') as File
+        }
+        const media = getMediaDetails(file)
         if (!media) throw new Error('Tipo de archivo no permitido.')
         const supabase = createClient()
         const { data: { user }, error: userError } = await supabase.auth.getUser()
         if (userError || !user) throw new Error('Tu sesión ha caducado. Vuelve a entrar para compartir el archivo.')
         const path = `${user.id}/${crypto.randomUUID()}.${media.extension}`
-        const { error: uploadError } = await supabase.storage.from('community-wall').upload(path, selectedFile, {
+        const { error: uploadError } = await supabase.storage.from('community-wall').upload(path, file, {
             contentType: media.mimeType,
             cacheControl: '3600',
             upsert: false,
@@ -101,8 +79,6 @@ export function CommunityComposer({ viewOnly = false, players, guardianId }: { v
 
     function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault()
-        // React libera el evento al terminar este manejador. Conservamos el formulario
-        // antes de empezar la subida asíncrona para construir el FormData después.
         const form = event.currentTarget
         setMessage(null)
         setIsError(false)
@@ -121,16 +97,20 @@ export function CommunityComposer({ viewOnly = false, players, guardianId }: { v
         startTransition(async () => {
             let uploaded: Awaited<ReturnType<typeof uploadSelectedMedia>> = null
             try {
-                if (selectedFile) {
-                    setUploading(true)
-                    uploaded = await uploadSelectedMedia()
-                }
                 const formData = new FormData(form)
-                if (uploaded) {
-                    formData.set('media_path', uploaded.path)
-                    formData.set('media_type', uploaded.mediaType)
+                if (selectedFile) setUploading(true)
+                const album = selection.files.length > 1
+                if (album) {
+                    formData.set('source', 'family')
+                    await appendWallPhotos(formData, selection)
+                } else if (selectedFile) {
+                    uploaded = await uploadSelectedMedia()
+                    if (uploaded) {
+                        formData.set('media_path', uploaded.path)
+                        formData.set('media_type', uploaded.mediaType)
+                    }
                 }
-                const result = await createCommunityPost(formData)
+                const result = album ? await publishWallAlbum(formData) : await createCommunityPost(formData)
                 if (!result.success) {
                     if (uploaded) await uploaded.supabase.storage.from('community-wall').remove([uploaded.path])
                     setIsError(true)
@@ -139,8 +119,10 @@ export function CommunityComposer({ viewOnly = false, players, guardianId }: { v
                 }
                 formRef.current?.reset()
                 setSelectedChildId('')
-                clearFile()
-                setMessage('¡Logro compartido! Ya aparece en el Muro Academy.')
+                setSelection({ id: '', files: [] })
+                setMessage(formData.get('visibility') === 'private'
+                    ? 'Publicación guardada en «Solo mi familia y Academy».'
+                    : '¡Logro compartido! Ya aparece en el Muro Academy.')
             } catch (error) {
                 if (uploaded) await uploaded.supabase.storage.from('community-wall').remove([uploaded.path])
                 setIsError(true)
@@ -162,25 +144,11 @@ export function CommunityComposer({ viewOnly = false, players, guardianId }: { v
             <input type="hidden" name="child_id" value={selectedChildId} />
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 shadow-inner">
                 <Textarea name="body" required minLength={2} maxLength={1500} className="min-h-24 resize-none border-0 bg-transparent px-2 py-1 text-base shadow-none focus-visible:ring-0" placeholder={translate("¿Qué logro quieres celebrar hoy? Por ejemplo: gran torneo, primera convocatoria, esfuerzo en los entrenos…")} />
-                <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
-                    <input id="community-media-input" ref={fileInputRef} type="file" accept="image/*,video/*" className="sr-only" disabled={viewOnly || isBusy} onChange={(event) => selectFile(event.target.files?.[0] || null)} />
-                    <label htmlFor="community-media-input" className={`inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3 text-sm font-medium text-navy transition hover:bg-gold/15 ${isBusy ? 'pointer-events-none opacity-50' : ''}`}><ImagePlus className="mr-2 h-4 w-4 text-gold" />{translate("Añadir foto o vídeo")}</label>
-                    <span className="text-xs text-slate-500">{translate("JPG, PNG, WEBP, MP4, WEBM o MOV · máx. 20 MB")}</span>
-                </div>
+                <WallPhotoPicker files={selection.files} allowVideo disabled={viewOnly || isBusy}
+                    onChange={next => { setSelection(next); setMessage(null); setIsError(false) }} />
             </div>
 
-            {translate(selectedFile && <div className="overflow-hidden rounded-2xl border border-gold/35 bg-gold/5">
-                <div className="flex items-center justify-between gap-3 px-4 py-3">
-                    <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-navy">
-                        {translate(getMediaDetails(selectedFile)?.mediaType === 'video' ? <Video className="h-4 w-4 shrink-0 text-gold" /> : <ImagePlus className="h-4 w-4 shrink-0 text-gold" />)}
-                        <span className="truncate">{translate(selectedFile.name)}</span>
-                    </div>
-                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8 shrink-0 text-slate-500 hover:bg-white hover:text-red-600" aria-label={translate("Quitar adjunto")} onClick={clearFile}><X className="h-4 w-4" /></Button>
-                </div>
-                {translate(previewUrl && (getMediaDetails(selectedFile)?.mediaType === 'image' ? <img src={previewUrl} alt={translate("Vista previa de la publicación")} className="max-h-72 w-full object-cover" /> : <video src={previewUrl} controls className="max-h-72 w-full bg-navy" />))}
-            </div>)}
-
-            <fieldset className="space-y-3">
+            <fieldset disabled={viewOnly || isBusy} className="space-y-3">
                 <legend className="text-sm font-black text-navy">{translate("¿De quién es este logro?")}</legend>
                 <div className="grid gap-2 sm:grid-cols-2">
                     {translate(players.map((child) => {

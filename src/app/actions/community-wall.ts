@@ -1,5 +1,6 @@
 'use server'
 
+import { wallPhotoPaths } from '@/lib/wall-photos'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import sharp from 'sharp'
@@ -80,10 +81,10 @@ export async function moderateCommunityPost(id: string, status: 'published' | 'r
 export async function deleteCommunityPost(id: string) {
     const { supabase } = await requireAdmin()
     if (!z.string().uuid().safeParse(id).success) return { success: false, error: 'Publicación no válida.' }
-    const { data: post } = await supabase.from('community_posts').select('media_path').eq('id', id).maybeSingle()
-    const { error } = await supabase.from('community_posts').delete().eq('id', id)
-    if (error) return { success: false, error: 'No se pudo eliminar la publicación.' }
-    if (post?.media_path) await supabase.storage.from('community-wall').remove([post.media_path])
+    const { data: post, error } = await supabase.from('community_posts').delete().eq('id', id)
+        .select('media_path,photo_count').maybeSingle()
+    if (error || !post) return { success: false, error: 'No se pudo eliminar la publicación.' }
+    if (post.media_path) await supabase.storage.from('community-wall').remove(wallPhotoPaths(post.media_path, post.photo_count))
     revalidatePath('/portal/muro'); revalidatePath('/admin/muro')
     return { success: true }
 }
@@ -92,21 +93,11 @@ export async function deleteOwnCommunityPost(id: string) {
     const { supabase, user } = await requireUser()
     if (!z.string().uuid().safeParse(id).success) return { success: false, error: 'Publicación no válida.' }
 
-    const { data: post } = await supabase
-        .from('community_posts')
-        .select('media_path')
-        .eq('id', id)
-        .eq('author_user_id', user.id)
-        .maybeSingle()
-    if (!post) return { success: false, error: 'Solo puedes eliminar tus propias publicaciones.' }
-
-    const { error } = await supabase
-        .from('community_posts')
-        .delete()
-        .eq('id', id)
-        .eq('author_user_id', user.id)
+    const { data: post, error } = await supabase.from('community_posts').delete()
+        .eq('id', id).eq('author_user_id', user.id).select('media_path,photo_count').maybeSingle()
     if (error) return { success: false, error: 'No se pudo eliminar la publicación.' }
-    if (post.media_path) await supabase.storage.from('community-wall').remove([post.media_path])
+    if (!post) return { success: false, error: 'Solo puedes eliminar tus propias publicaciones.' }
+    if (post.media_path) await supabase.storage.from('community-wall').remove(wallPhotoPaths(post.media_path, post.photo_count))
     revalidatePath('/portal/muro'); revalidatePath('/admin/muro')
     return { success: true }
 }

@@ -1,3 +1,4 @@
+import { signWallMedia } from '@/lib/wall-media-server'
 import Link from 'next/link'
 import { requireWorkerAccess } from '@/lib/worker-access'
 import { CampusWall } from './campus-wall'
@@ -10,18 +11,15 @@ export default async function CampusWallPage({ searchParams }: { searchParams: P
   const page = Number.isSafeInteger(requested) && requested > 0 ? requested : 1
   const start = (page - 1) * pageSize
   const { data, error } = await supabase.from('community_posts')
-    .select('id,body,media_path,published_at')
+    .select('id,body,media_path,photo_count,published_at')
     .eq('author_user_id', user.id).is('child_id', null).eq('status', 'published')
     .eq('media_type', 'image').like('media_path', `${user.id}/campus/%.webp`)
     .order('published_at', { ascending: false }).order('id').range(start, start + pageSize)
   if (error) throw new Error('No se pudieron consultar tus fotos de Campus.')
   const posts = data.slice(0, pageSize)
-  const { data: urls } = posts.length
-    ? await supabase.storage.from('community-wall').createSignedUrls(posts.map(post => post.media_path), 900)
-    : { data: [] }
+  const mediaFor = await signWallMedia(supabase, posts)
   const photos = posts.map(post => ({
-    id: post.id, body: post.body, date: post.published_at,
-    url: urls?.find(item => item.path === post.media_path)?.signedUrl || null,
+    id: post.id, body: post.body, date: post.published_at, urls: mediaFor(post),
   }))
   return <>
     <Link href="/equipo/campus" className="font-semibold underline">← Volver a Campus</Link>

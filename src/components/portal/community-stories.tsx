@@ -2,6 +2,7 @@
 import { useT } from '@/lib/i18n/client'
 
 
+import { WallCarousel } from './wall-carousel'
 import { useState } from 'react'
 import { Heart, Play, Plus, Sparkles, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -11,6 +12,7 @@ export type CommunityStory = {
     author: string
     body: string
     createdAt: string
+    urls: (string | null)[]
     mediaUrl: string | null
     mediaType: 'image' | 'video' | null
 }
@@ -30,6 +32,6 @@ export function CommunityStories({ stories }: { stories: CommunityStory[] }) {
             </div>
         </section>
 
-        {translate(active && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy/90 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`${translate("Publicación de")} ${active.author}`} onClick={() => setActiveId(null)}><article className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-[1.75rem] bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}><div className="sticky top-0 z-10 flex items-center justify-between bg-navy px-5 py-4 text-white"><div className="flex items-center gap-2"><span className="rounded-xl bg-gold p-2 text-navy"><Sparkles className="h-4 w-4" /></span><div><p className="font-bold">{translate(active.author)}</p><p className="text-xs text-slate-300">{translate(new Date(active.createdAt).toLocaleDateString(translate.locale, { day: 'numeric', month: 'long' }))}</p></div></div><Button type="button" size="icon" variant="ghost" className="text-white hover:bg-white/10 hover:text-white" onClick={() => setActiveId(null)} aria-label={translate("Cerrar historia")}><X className="h-5 w-5" /></Button></div>{translate(active.mediaUrl && (active.mediaType === 'image' ? <img src={active.mediaUrl} alt={translate("Publicación de la comunidad")} className="max-h-[64vh] w-full object-contain bg-navy" /> : <video src={active.mediaUrl} controls autoPlay className="max-h-[64vh] w-full bg-navy" />))}<p className="whitespace-pre-wrap p-5 text-[15px] leading-relaxed text-slate-700">{translate(active.body)}</p></article></div>)}
+        {translate(active && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-navy/90 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`${translate("Publicación de")} ${active.author}`} onClick={() => setActiveId(null)}><article className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-[1.75rem] bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}><div className="sticky top-0 z-10 flex items-center justify-between bg-navy px-5 py-4 text-white"><div className="flex items-center gap-2"><span className="rounded-xl bg-gold p-2 text-navy"><Sparkles className="h-4 w-4" /></span><div><p className="font-bold">{translate(active.author)}</p><p className="text-xs text-slate-300">{translate(new Date(active.createdAt).toLocaleDateString(translate.locale, { day: 'numeric', month: 'long' }))}</p></div></div><Button type="button" size="icon" variant="ghost" className="text-white hover:bg-white/10 hover:text-white" onClick={() => setActiveId(null)} aria-label={translate("Cerrar historia")}><X className="h-5 w-5" /></Button></div>{active.urls.length > 1 ? <WallCarousel key={active.id} urls={active.urls}/> : translate(active.mediaUrl && (active.mediaType === 'image' ? <img src={active.mediaUrl} alt={translate("Publicación de la comunidad")} className="max-h-[64vh] w-full object-contain bg-navy" /> : <video src={active.mediaUrl} controls autoPlay className="max-h-[64vh] w-full bg-navy" />))}<p className="whitespace-pre-wrap p-5 text-[15px] leading-relaxed text-slate-700">{translate(active.body)}</p></article></div>)}
     </>
 }

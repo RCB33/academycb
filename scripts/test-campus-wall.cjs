@@ -2,6 +2,10 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const ts = require('typescript')
 const sharp = require('sharp')
+const wallPhotos = { exports: {} }
+new Function('exports', ts.transpileModule(fs.readFileSync('src/lib/wall-photos.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+}).outputText)(wallPhotos.exports)
 const actor = crypto.randomUUID()
 const posts = new Map()
 const files = new Map()
@@ -54,6 +58,7 @@ const code = ts.transpileModule(source, { compilerOptions: {
   module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true,
 } }).outputText
 new Function('module','exports','require',code)(moduleUnderTest, moduleUnderTest.exports, name => {
+  if (name === '@/lib/wall-photos') return wallPhotos.exports
   if (name === 'next/cache') return { revalidatePath() {} }
   if (name === '@/lib/worker-access') return { async requireWorkerAccess(section) {
     assert.equal(section, 'campus')

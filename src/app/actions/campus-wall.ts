@@ -1,5 +1,6 @@
 'use server'
 
+import { wallPhotoPaths } from '@/lib/wall-photos'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import sharp from 'sharp'
@@ -74,10 +75,10 @@ export async function removeCampusPhoto(id: string) {
   const path = `${user.id}/campus/${id}.webp`
   const { data, error } = await supabase.from('community_posts').delete()
     .eq('id', id).eq('author_user_id', user.id).is('child_id', null).eq('media_path', path)
-    .select('id').maybeSingle()
+    .select('id,photo_count').maybeSingle()
   if (error) return { error: 'No se pudo eliminar la foto. Vuelve a intentarlo.' }
   if (!data) return { error: 'Solo puedes eliminar tus propias fotos de Campus que siguen publicadas.' }
-  const { error: storageError } = await supabase.storage.from('community-wall').remove([path])
+  const { error: storageError } = await supabase.storage.from('community-wall').remove(wallPhotoPaths(path, data.photo_count))
   refreshWall()
   return { success: true, warning: storageError ? 'Foto retirada del muro. Queda pendiente borrar el archivo privado.' : undefined }
 }
