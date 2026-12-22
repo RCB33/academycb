@@ -31,3 +31,13 @@ assert.match(actionable,/<details[^>]*open=""/)
 assert.match(actionable,/Pagar este mes y activar mensualidades/)
 
 assert.match(actionable,/Change payment method/); assert.match(actionable,/Even if you chose cash/); assert(actionable.indexOf('id="payment-options"')<actionable.indexOf('Payments made'));
+
+const {familyCollectionDates}=load('src/lib/family-payments-overview.ts')
+const dues=[receipt('r1','a','2027-02-01'),receipt('r2','b','2027-02-02')]
+const combined={...req,source:'parent_monthly',state:'active',billing_request_attempts:[{state:'active',billing_status:'scheduled',schedule_id:'schedule'}],billing_request_items:dues.map(p=>({payment_id:p.id,phase:'recurring',due_date:'2027-02-02'}))}
+const calendar=overview(familyCollectionDates(dues,[combined],'live'),'2027-02-01')
+assert.equal(calendar.nextDate,'2027-02-02');assert.equal(calendar.nextTotal,150);assert.equal(calendar.dueTotal,0)
+assert.equal(dues[0].due_date,'2027-02-01')
+assert.deepEqual(familyCollectionDates(dues,[{...combined,state:'ready'}],'live'),dues)
+assert.deepEqual(familyCollectionDates(dues,[combined],'test'),dues)
+assert.equal(familyCollectionDates([{...dues[0],status:'paid'}],[combined],'live')[0].due_date,'2027-02-01')

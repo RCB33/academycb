@@ -2,7 +2,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { ArrowDownToLine, CalendarDays, CheckCircle2, ChevronDown, CreditCard, AlertCircle } from 'lucide-react'
 import { useLocale } from '@/lib/i18n/client'
-import { familyPaymentsOverview, paymentChannel, type FamilyReceipt, type FamilyPlan, type FamilyBilling, type FamilyContract, type PaymentChannel } from '@/lib/family-payments-overview'
+import { familyCollectionDates, familyPaymentsOverview, paymentChannel, type FamilyReceipt, type FamilyPlan, type FamilyBilling, type FamilyContract, type PaymentChannel } from '@/lib/family-payments-overview'
 import { receiptBalance } from '@/lib/receipt-balance'
 
 export function PaymentsOverview({students,plans,receipts,requests,contracts,today,mode,management,notices,monthlyActionAvailable=false}:{students:{id:string;full_name:string}[];plans:FamilyPlan[];receipts:FamilyReceipt[];requests:FamilyBilling[];contracts:FamilyContract[];today:string;mode:string;management:ReactNode;notices?:ReactNode;monthlyActionAvailable?:boolean}) {
@@ -12,7 +12,7 @@ export function PaymentsOverview({students,plans,receipts,requests,contracts,tod
  const t=(es:string,ca:string,en:string)=>({es,ca,en})[locale]
  const euro=(n:number)=>new Intl.NumberFormat(locale,{style:'currency',currency:'EUR'}).format(n)
  const date=(s:string|null)=>s?new Intl.DateTimeFormat(locale,{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(s.slice(0,10)+'T12:00:00Z')):t('Fecha no registrada','Data no registrada','Date not recorded')
- const data=familyPaymentsOverview(receipts,today,child)
+ const data=familyPaymentsOverview(familyCollectionDates(receipts,requests,mode),today,child)
  const name=(p:FamilyReceipt)=>students.find(s=>s.id===p.child_id)?.full_name||t('Familia · Tienda','Família · Botiga','Family · Shop')
  const method=(v:string|null)=>v==='cash'||v==='efectivo'?t('Efectivo','Efectiu','Cash'):v==='transfer'||v==='transferencia'?t('Transferencia','Transferència','Bank transfer'):v==='stripe'||v==='tarjeta'?t('Tarjeta','Targeta','Card'):v==='bizum'?'Bizum':t('Método por confirmar','Mètode per confirmar','Method to confirm')
  const channel=(p:FamilyReceipt)=>paymentChannel(p,plans,requests,contracts,mode)

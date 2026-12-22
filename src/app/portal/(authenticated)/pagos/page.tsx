@@ -87,6 +87,7 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
             const dues = academyPayments.filter(p => p.concept_code === 'monthly' && ['pending','failed'].includes(p.status)
                 && candidates.some(m => m.id === p.ref_id && g.child_guardians?.some((cg: { child_id: string }) => cg.child_id === m.child_id)))
             return <StartMonthlyCard key={g.id} guardianId={g.id} enabled={monthlyEnabled} locale={locale}
+                family={new Set(dues.map(p => p.child_id)).size > 1}
                 currentMonthDue={dues.some(p => p.due_date?.slice(0,7) === today.slice(0,7))}
                 futureDue={dues.some(p => p.due_date && p.due_date.slice(0,7) > today.slice(0,7))}/>
         })}</div> : undefined}/>

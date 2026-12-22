@@ -24,6 +24,8 @@ export function MonthlyCardOption({ requests, mode, enabled, now, legacyInProgre
 }) {
     const t = createTranslator(locale)
     const monthly = monthlyCardRequests(requests, mode)
+    const isExpired = (r: BillingRequest) => r.state === 'ready' && !(Date.parse(r.expires_at) > now)
+    const covered = new Set(monthly.filter(r => !isExpired(r)).flatMap(r => r.billing_request_items.map(i => i.payment_id)))
     const contactUrl = 'https://wa.me/34691179600?text=' + encodeURIComponent(t('Hola, quiero activar el pago mensual de Academia con tarjeta. ¿Podéis revisar mis cuotas y preparar la autorización en el portal?'))
     const button = 'inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gold px-5 py-3 text-center text-sm font-bold text-navy transition hover:bg-gold/80 sm:w-auto'
     return <section aria-labelledby="monthly-card-title" className="space-y-4 rounded-2xl border border-gold/40 bg-gradient-to-br from-amber-50 to-white p-5 sm:p-6">
@@ -37,7 +39,9 @@ export function MonthlyCardOption({ requests, mode, enabled, now, legacyInProgre
         {mode === 'test' && <p className="rounded-lg bg-amber-100 p-3 text-sm font-semibold">{t('Entorno de pruebas. Usa únicamente tarjetas de prueba; no se cobra dinero real.')}</p>}
         {!enabled && <p className="rounded-lg bg-white/80 p-3 text-sm text-slate-700">{t('La activación de nuevas mensualidades con tarjeta todavía no está disponible. Puedes revisar tus cuotas o solicitar ayuda a secretaría.')}</p>}
         {monthly.map(request => {
-            const expired = request.state === 'ready' && (!Number.isFinite(Date.parse(request.expires_at)) || Date.parse(request.expires_at) <= now)
+            const expired = isExpired(request)
+            // An expired link must not compete with the current family authorization.
+            if (expired && (selfService || request.billing_request_items.every(item => covered.has(item.payment_id)))) return null
             const active = request.state === 'active'
             const processing = request.state === 'processing'
             const cancelling = request.state === 'cancelling'
@@ -56,8 +60,8 @@ export function MonthlyCardOption({ requests, mode, enabled, now, legacyInProgre
             </article>
         })}
         {selfService && <div className="space-y-3 rounded-xl border border-gold/30 bg-white p-4">
-            <p className="text-sm text-slate-700">{t('Realiza el primer pago de la cuota de este mes y guarda tu tarjeta en Stripe para las siguientes mensualidades, aunque antes pagaras en efectivo. Verás el importe de hoy y las fechas e importes de los próximos cobros antes de confirmar.')}</p>
-            <p className="text-sm text-slate-600">{t('Solo cuotas mensuales: no se incluyen matrícula, Plan Plus ni atrasos de meses anteriores. Si este mes ya está pagado, guardarás la tarjeta sin volver a pagarlo. Los cobros automáticos terminan al finalizar las cuotas de la temporada.')}</p>
+            <p className="text-sm text-slate-700">{t('Puedes usar una sola tarjeta para todos tus hijos. Antes de autorizar verás el desglose por jugador, cuánto pagas hoy y el calendario de cobros mensuales.')}</p>
+            <p className="text-sm text-slate-600">{t('Si la incorporación es después del día 5, su primera cuota se paga al autorizar. Las demás mensualidades se agrupan en un solo cargo entre los días 1 y 5. Se excluyen matrícula, Plus y atrasos.')}</p>
             {viewOnly ? <p className="text-sm text-slate-500">{t('Vista de consulta: la autorización debe hacerla la familia desde su cuenta.')}</p> : selfService}
         </div>}
         {monthly.length === 0 && !selfService && (legacyInProgress

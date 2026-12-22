@@ -69,5 +69,19 @@ assert.match(start({currentMonthDue:true,futureDue:false}),/Pagar la última men
 assert.match(start(),/Añadir tarjeta y activar mensualidades/)
 const {AcceptBilling}=load('src/app/portal/(authenticated)/pagos/solicitud/[id]/accept.tsx')
 const accept=renderToStaticMarkup(React.createElement(AcceptBilling,{id:'r',totalCents:15000,subscription:true,enabled:true,initial:true,monthlyOnly:true}))
-assert.match(accept,/Pagar este mes y activar mensualidades/)
+assert.match(accept,/Pagar el importe inicial y activar mensualidades/)
 assert.ok(!accept.includes('Pagar alta'))
+
+assert.match(start({family:true}),/Revisar el pago familiar y añadir tarjeta/)
+const renewal=render({requests:[{...request,expires_at:'2026-11-23'}],selfService:React.createElement(StartMonthlyCard,{guardianId:'g',enabled:true,locale:'es',family:true})})
+assert.doesNotMatch(renewal,/ha caducado|Solicitar nuevo enlace/)
+assert.match(renewal,/después del día 5/)
+assert.match(renewal,/una sola tarjeta/)
+
+for (const state of ['ready','processing','active']) {
+    const current={...request,id:'family',source:'parent_monthly',state}
+    const previous=request.billing_request_items.map((item,n)=>({...request,id:'old'+n,expires_at:'2026-11-23',billing_request_items:[item]}))
+    const panel=render({requests:[current,...previous]})
+    assert.doesNotMatch(panel,/ha caducado|Solicitar nuevo enlace/)
+    assert.equal((panel.match(/portal\/pagos\/solicitud/g)||[]).length,1)
+}

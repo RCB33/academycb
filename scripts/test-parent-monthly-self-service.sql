@@ -30,6 +30,7 @@ create function private.submit_combined_enrollment(uuid,uuid,text,jsonb) returns
 alter table auth.users add column email_confirmed_at timestamptz default now();
 \ir ../supabase/migrations/20261124173004_parent_monthly_self_service.sql
 \ir ../supabase/migrations/20261130201700_parent_current_month_payment.sql
+\ir ../supabase/migrations/20261222093524_family_monthly_start_dates.sql
 insert into auth.users(id) values('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002'),('00000000-0000-0000-0000-000000000003');
 insert into profiles values('00000000-0000-0000-0000-000000000001','admin'),('00000000-0000-0000-0000-000000000002','guardian'),('00000000-0000-0000-0000-000000000003','guardian');
 insert into children values('10000000-0000-0000-0000-000000000001','Hermana uno',null),('10000000-0000-0000-0000-000000000002','Hermana dos',null);
@@ -47,11 +48,12 @@ insert into payments(id,child_id,ref_id,amount,type,status,concept_code,covered_
 create temp table test_ids(request_id uuid);
 grant all on all tables in schema public to service_role;
 grant all on test_ids to service_role;
-savepoint admin_monthly_fixture;
 alter table public.academy_memberships add column history_review_required boolean default false, add column history_reviewed_at timestamptz;
+savepoint admin_monthly_fixture;
 \ir ../supabase/migrations/20261203173229_admin_monthly_payment_window.sql
 \ir test-admin-monthly-window.sql
 rollback to savepoint admin_monthly_fixture;
+\ir test-family-monthly-start-dates.sql
 set local role service_role;
 do $$declare owner uuid:='00000000-0000-0000-0000-000000000002'; guardian uuid:='20000000-0000-0000-0000-000000000001'; result jsonb; rid uuid; digest text;begin
  select md5(string_agg(to_jsonb(p)::text,'' order by id)) into digest from payments p;

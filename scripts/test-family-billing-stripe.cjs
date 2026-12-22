@@ -70,5 +70,39 @@ const api=load(path.resolve('src/lib/billing-request-stripe.ts'))
  assert.equal(seen.schedules.at(-1)[0].start_date,Date.parse('2090-02-01T12:00:00Z')/1000)
  await api.fulfillBillingCheckout({...session,amount_total:7500},'checkout.session.completed')
  assert.equal(seen.schedules.length,schedulesBefore+1)
+ // Family with two start dates. The original due dates stay in the receipt snapshots.
+ request.state='processing';attempt.state='open';attempt.schedule_id=null;attempt.subscription_id=null
+ request.billing_request_items=[]
+ for (let month=1;month<=5;month++) {
+  for (const child of month===1?['a']:['a','b']) {
+   const row=item(String(request.billing_request_items.length+1),child,child==='a'?'Ana':'Berta',7500,'2090-0'+month+'-02','recurring','Cuota')
+   row.snapshot.due_date='2090-0'+month+(child==='b'&&month===2?'-02':'-01')
+   request.billing_request_items.push(row)
+  }
+ }
+ request.total_cents=67500
+ const prior=seen.collections.length, priorSchedules=seen.schedules.length
+ await api.createBillingCheckout(request,attempt,'qa@example.invalid','https://preview.example')
+ const setup=seen.checkout.at(-1)[0]
+ assert.equal(setup.mode,'setup')
+ assert.match(setup.setup_intent_data.description,/Sin cargo ahora/)
+ assert.match(setup.setup_intent_data.description,/2090-01-02: 75,00/)
+ assert.match(setup.setup_intent_data.description,/2090-02-02: 150,00/)
+ for(let n=0;n<2;n++)await api.fulfillBillingCheckout({...session,mode:'setup',setup_intent:'seti_qa',payment_status:'no_payment_required'},'checkout.session.completed')
+ assert.equal(seen.collections.length,prior)
+ assert.equal(seen.schedules.length,priorSchedules+1)
+ const joint=seen.schedules.at(-1)[0]
+ assert.equal(joint.start_date,Date.parse('2090-01-02T12:00:00Z')/1000)
+ assert.equal(joint.end_behavior,'cancel')
+ assert.deepEqual(joint.phases.map(p=>p.items[0].price),['price_7500',...Array(4).fill('price_15000')])
+ for(let month=1;month<=5;month++){
+  const amount=month===1?7500:15000
+  const due='2090-0'+month+'-02'
+  stripe.invoices.listLineItems=async()=>({data:[{pricing:{price_details:{price:'price_'+amount}},amount,period:{start:Date.parse(due+'T12:00:00Z')/1000}}]})
+  await api.fulfillBillingInvoice({...invoice,id:'in_family_'+month,amount_paid:amount})
+  assert.equal(seen.collections.at(-1).due_input,due)
+  assert.equal(seen.collections.at(-1).amount_input,amount)
+ }
+ console.log('PASS sibling authorisation: no charge at setup, one schedule on day 2, five invoices, 675 EUR total')
  console.log('PASS family Stripe (mock): one initial checkout with per-child lines; staggered months 75 then 215; no repeated fees; one schedule; invoice binding; retries; final month. No provider calls.')
 })().catch(e=>{console.error(e);process.exitCode=1})

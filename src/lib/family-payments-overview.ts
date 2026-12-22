@@ -31,6 +31,24 @@ export function paymentChannel(p:FamilyReceipt,plans:FamilyPlan[],requests:Famil
  if(method==='stripe'||method==='tarjeta'||request)return 'card_pending'
  return 'unknown'
 }
+// A confirmed family schedule can collect on a different day of the same
+// month. Display that day for open dues only, never rewrite the source receipt.
+export function familyCollectionDates(receipts: FamilyReceipt[], requests: FamilyBilling[], mode: string) {
+ const scheduled = new Map<string,string>()
+ for (const r of requests) {
+  if (r.mode !== mode || r.source !== 'parent_monthly' || r.state !== 'active') continue
+  if (!r.billing_request_attempts?.some(a => a.state === 'active' && ['active','scheduled'].includes(a.billing_status) && (a.schedule_id || a.subscription_id))) continue
+  for (const item of r.billing_request_items) {
+   if (item.phase === 'recurring') scheduled.set(item.payment_id, item.due_date)
+  }
+ }
+ return receipts.map(receipt => {
+  const date = scheduled.get(receipt.id)
+  return date && receipt.status === 'pending' && receipt.type === 'academy' && receipt.covered_month === date.slice(0,7)
+   ? { ...receipt, due_date: date } : receipt
+ })
+}
+
 export function familyPaymentsOverview(receipts:FamilyReceipt[],today:string,childId='') {
  const visible=receipts.filter(p=>!childId||p.child_id===childId)
  const review=visible.filter(p=>p.underReview&&receiptBalance(p).remaining>0&&!['cancelled','refunded'].includes(p.status))
