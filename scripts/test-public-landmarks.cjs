@@ -27,7 +27,7 @@ async function check() {
       assert.match(r.headers.get('content-type'), /^image\/png/)
       assert.ok(Buffer.from(await r.arrayBuffer()).equals(icon), name)
     }
-    for (const route of ['/tienda', '/campus/inscripcion', '/inscripcion?access=1', '/privacidad-app', '/condiciones-app']) {
+    for (const route of ['/portal', '/tienda', '/campus/inscripcion', '/inscripcion?access=1', '/privacidad-app', '/condiciones-app']) {
       const r = await fetch(new URL(route, origin))
       assert.equal(r.status, 200, route)
       const html = await r.text()

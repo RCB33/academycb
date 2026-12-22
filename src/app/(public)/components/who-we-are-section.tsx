@@ -57,7 +57,7 @@ export default async function WhoWeAreSection() {
 
                 <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
                     <Link href="/academia" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-gold px-6 py-3 text-center font-bold text-navy transition hover:bg-gold-light">{translate("Conocer el programa Academy")}</Link>
-                    <Link href="/dossier-tecnificacion-2026-27.pdf" target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/25 px-6 py-3 text-center font-bold text-white transition hover:border-gold/60 hover:text-gold">{translate("Descargar dossier PDF")}</Link>
+                    <a href="/dossier-tecnificacion-2026-27.pdf" target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/25 px-6 py-3 text-center font-bold text-white transition hover:border-gold/60 hover:text-gold">{translate("Descargar dossier PDF")}</a>
                 </div>
 
                 <p className="mt-10 text-center font-heading text-xl font-black tracking-[0.12em] text-gold md:text-2xl">{translate("ENTRENA · APRENDE · COMPITE · DISFRUTA")}</p>
