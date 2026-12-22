@@ -30,7 +30,7 @@ create function private.submit_combined_enrollment(uuid,uuid,text,jsonb) returns
 alter table auth.users add column email_confirmed_at timestamptz default now();
 \ir ../supabase/migrations/20261124173004_parent_monthly_self_service.sql
 \ir ../supabase/migrations/20261130201700_parent_current_month_payment.sql
-\ir ../supabase/migrations/20261222093524_family_monthly_start_dates.sql
+\ir ../supabase/migrations/20261222095431_family_monthly_start_dates.sql
 insert into auth.users(id) values('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002'),('00000000-0000-0000-0000-000000000003');
 insert into profiles values('00000000-0000-0000-0000-000000000001','admin'),('00000000-0000-0000-0000-000000000002','guardian'),('00000000-0000-0000-0000-000000000003','guardian');
 insert into children values('10000000-0000-0000-0000-000000000001','Hermana uno',null),('10000000-0000-0000-0000-000000000002','Hermana dos',null);
