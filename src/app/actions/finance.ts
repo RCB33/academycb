@@ -547,13 +547,13 @@ export async function setPaymentStatus(paymentId: string, statusInput: 'paid' | 
 export async function getReceiptsToCollect(paymentId?: string) {
     const { supabase } = await requireFinanceAccess()
     let query = supabase.from('payments')
-        .select('id, child_id, description, method, type, concept_code, covered_month, amount, due_date, updated_at, status, child:children(full_name), manual_receipt_allocations(amount,paid_date,method,voided_at)')
+        .select('id, child_id, description, method, type, concept_code, covered_month, amount, due_date, updated_at, status, child:children(full_name), family_payment_reports(state), manual_receipt_allocations(amount,paid_date,method,voided_at)')
         .in('status', ['pending', 'failed']).is('stripe_payment_intent_id', null).is('stripe_invoice_id', null)
         .order('due_date', { ascending: true })
     if (paymentId) query = query.eq('id', paymentId)
     const { data, error } = await query
     if (error) throw new Error('No se pudieron cargar los recibos')
-    return (data || []).map(p => ({ ...p, ...receiptBalance(p), childName: (p.child as unknown as { full_name: string } | null)?.full_name || 'Sin jugador vinculado' }))
+    return (data || []).filter(p=>!p.family_payment_reports?.some(r=>r.state==='pending')).map(p => ({ ...p, ...receiptBalance(p), childName: (p.child as unknown as { full_name: string } | null)?.full_name || 'Sin jugador vinculado' }))
 }
 
 export async function collectExistingReceipt(input: { id: string; version: string; date: string; method: string }) {

@@ -9,6 +9,7 @@ import { ReceiptCollectionHistory } from './receipt-collection-history'
 import { paymentMethodLabel } from '@/lib/payment-concepts'
 
 type PlayerReceipt = MonthlyReceipt & {
+    reported?: boolean
     id?: string
     description?: string | null
     method?: string | null
@@ -27,7 +28,7 @@ const colors = {
     missing: 'border-slate-200 bg-slate-50',
 }
 
-type MonthBalance = { month: string; status: MonthlyStatus; paid: number; remaining: number }
+type MonthBalance = { reported:boolean; month: string; status: MonthlyStatus; paid: number; remaining: number }
 
 function CurrentMonth({ row }: { row: MonthBalance }) {
     const details = {
@@ -37,8 +38,9 @@ function CurrentMonth({ row }: { row: MonthBalance }) {
         waived: ['Cuota bonificada', 'Sin importe a cobrar', 'text-sky-900'],
         missing: ['Sin cuota creada', 'Sin recibo para comprobar el pago', 'text-slate-700'],
     }
-    const [title, detail, tone] = details[row.status]
-    return <div className={`rounded-xl border p-4 ${colors[row.status]} ${tone}`}>
+    const [title, detail, tone] = row.reported
+        ? ['Pago comunicado', 'Verificar en Finanzas', 'text-amber-900'] : details[row.status]
+    return <div className={`rounded-xl border p-4 ${row.reported ? colors.partial : colors[row.status]} ${tone}`}>
         <p className="text-xs font-bold uppercase tracking-wide">Mes actual · {monthName(row.month)} {row.month.slice(0, 4)}</p>
         <p className="mt-1 text-xl font-black">{title}</p>
         <p className="mt-1 text-sm">{detail}</p>
@@ -69,6 +71,7 @@ export function PlayerMonthlyPayments({ payments, onViewPayments, childId, onSav
         return {
             month,
             receipts,
+            reported: receipts.some(r=>r.reported && receiptBalance(r).remaining>0),
             scheduled: month > currentMonth && balances.some(balance => balance.remaining > 0),
             status: monthlyPaymentStatus(payments, month),
             paid: balances.reduce((sum, balance) => sum + Math.round(balance.paid * 100), 0) / 100,
@@ -102,12 +105,12 @@ export function PlayerMonthlyPayments({ payments, onViewPayments, childId, onSav
         </div>
         {onSaved && <p className="text-sm text-slate-600">Para apuntar un cobro, pulsa «Registrar pago» en el mes correspondiente e indica cuánto recibiste y en qué fecha. Un pago en efectivo no cambia la forma de pago acordada para los siguientes meses. Los cobros de Stripe se actualizan automáticamente.</p>}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {rows.map(row => <article key={row.month} aria-label={`${monthName(row.month)} ${row.month.slice(0, 4)}`} className={`rounded-xl border p-3 ${row.scheduled ? 'border-blue-200 bg-blue-50' : colors[row.status]}`}>
+            {rows.map(row => <article key={row.month} aria-label={`${monthName(row.month)} ${row.month.slice(0, 4)}`} className={`rounded-xl border p-3 ${row.reported ? colors.partial : row.scheduled ? 'border-blue-200 bg-blue-50' : colors[row.status]}`}>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
                     <h3 className="font-bold capitalize text-navy">{monthName(row.month)} <span className="text-xs font-normal text-slate-500">{row.month.slice(0, 4)}</span></h3>
                     {row.month === currentMonth && <span className="text-xs font-semibold text-navy">Mes actual</span>}
                 </div>
-                <MonthlyPaymentDot status={row.status} future={row.scheduled} />
+                {row.reported ? <span className="text-xs font-bold text-amber-900">En revisión</span> : <MonthlyPaymentDot status={row.status} future={row.scheduled} />}
                 {row.status === 'missing' ? <p className="mt-2 text-xs text-slate-600">Sin recibo para comprobar el pago.</p> : <div className="mt-2 space-y-1 text-xs text-slate-700">
                     <p>Abonado: <strong>{money(row.paid)}</strong></p>
                     {row.remaining > 0 ? <p className={row.scheduled ? 'font-bold text-blue-900' : 'font-bold text-rose-800'}>{row.scheduled ? 'Por pagar' : 'Falta'}: {money(row.remaining)}</p> : <p>{row.status === 'waived' ? 'Cuota sin importe a cobrar.' : 'Recibos del mes cobrados.'}</p>}
@@ -122,7 +125,7 @@ export function PlayerMonthlyPayments({ payments, onViewPayments, childId, onSav
                         {!allocations.length && balance.paid > 0 && <p>{paymentMethodLabel(receipt.method || null)}{receipt.paid_at && ` · ${new Date(receipt.paid_at).toLocaleDateString('es-ES')}`}</p>}
                         {balance.remaining > 0 && linkedToStripe && <p className="font-semibold">Cobro vinculado a Stripe. Revisa su estado antes de registrar otro pago.</p>}
                         {childId && onSaved && receipt.id && <>
-                            {balance.remaining > 0 && ['pending', 'failed'].includes(receipt.status) && !linkedToStripe && <CollectReceiptDialog paymentId={receipt.id} childId={childId} cashOnly singleReceipt label={`Registrar pago de ${monthName(row.month)}`} onSaved={onSaved} />}
+                            {receipt.reported ? <a href="/admin/finanzas" className="block font-bold text-amber-900 underline">Pago comunicado · Verificar en Finanzas</a> : balance.remaining > 0 && ['pending', 'failed'].includes(receipt.status) && !linkedToStripe && <CollectReceiptDialog paymentId={receipt.id} childId={childId} cashOnly singleReceipt label={`Registrar pago de ${monthName(row.month)}`} onSaved={onSaved} />}
                             {!!receipt.manual_receipt_allocations?.length && <ReceiptCollectionHistory paymentId={receipt.id} onSaved={onSaved} />}
                         </>}
                     </div>

@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup}=require('react-dom/server')
 let locale='es';const modules=new Map()
-function load(file){file=path.resolve(file);if(modules.has(file))return modules.get(file);const m={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText)(m,m.exports,n=>{if(n==='@/lib/i18n/client')return{useLocale:()=>locale};if(n.startsWith('@/'))return load('src/'+n.slice(2)+'.ts');if(n.startsWith('.'))return load(path.resolve(path.dirname(file),n+'.ts'));return require(n)});modules.set(file,m.exports);return m.exports}
+function load(file){file=path.resolve(file);if(modules.has(file))return modules.get(file);const m={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText)(m,m.exports,n=>{if(n==='./report-payment')return{ReportPayment:()=>null};if(n==='@/lib/i18n/client')return{useLocale:()=>locale};if(n.startsWith('@/'))return load('src/'+n.slice(2)+'.ts');if(n.startsWith('.'))return load(path.resolve(path.dirname(file),n+'.ts'));return require(n)});modules.set(file,m.exports);return m.exports}
 const {familyPaymentsOverview:overview,paymentChannel:channel}=load('src/lib/family-payments-overview.ts')
 const receipt=(id,child,due,amount=75)=>({id,child_id:child,ref_id:'m'+child,type:'academy',description:'Mensualidad',amount,status:'pending',due_date:due,paid_at:null,method:null,covered_month:due?.slice(0,7),manual_receipt_allocations:[]})
 const receipts=['a','b'].flatMap(c=>[receipt(c+'dec',c,'2026-12-01'),{...receipt(c+'plus',c,'2026-12-01',50),description:'Plus anual'},receipt(c+'jan',c,'2027-01-01')])
@@ -41,3 +41,15 @@ assert.equal(dues[0].due_date,'2027-02-01')
 assert.deepEqual(familyCollectionDates(dues,[{...combined,state:'ready'}],'live'),dues)
 assert.deepEqual(familyCollectionDates(dues,[combined],'test'),dues)
 assert.equal(familyCollectionDates([{...dues[0],status:'paid'}],[combined],'live')[0].due_date,'2027-02-01')
+
+const reporting={...receipt('reported','a','2026-11-01'),report:{state:'pending',amount:45,method:'bizum',paid_date:'2026-11-02'}}
+const checking=overview([reporting,receipt('other','b','2026-11-01',20)],'2026-11-26')
+assert.equal(checking.reported.length,1)
+assert.equal(checking.dueTotal,20)
+assert.equal(checking.history.length,0)
+assert.equal(overview([{...reporting,report:{state:'rejected'}}],'2026-11-26').dueTotal,75)
+locale='es'
+const notice=renderToStaticMarkup(React.createElement(Component,{students:[{id:'a',full_name:'Jugador A'}],plans,receipts:[reporting],requests:[],contracts:[],today:'2026-11-26',mode:'live'}))
+assert.match(notice,/Pago comunicado · Pendiente de verificación/)
+assert.match(notice,/No repitas el pago/)
+assert.doesNotMatch(notice,/Pagos vencidos o de hoy/)

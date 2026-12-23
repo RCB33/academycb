@@ -1,7 +1,7 @@
 import { getPortalViewer, getFamilyViewScope, familyViewEventVisible } from '@/lib/admin-view'
 import { notFound } from 'next/navigation'
 
-import { getT } from '@/lib/i18n/server'
+import { getT, getLocale } from '@/lib/i18n/server'
 import { createClient } from '@/lib/supabase/server'
 import PlayerFIFAStats from '../components/player-fifa-stats'
 import { TrophyCard } from '@/components/portal/trophy-card'
@@ -39,6 +39,10 @@ export default async function ChildPage({ params }: { params: Promise<{ childId:
         return <div className="mx-auto flex min-h-[55vh] max-w-xl flex-col items-center justify-center rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm"><span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-600"><AlertCircle className="h-7 w-7" /></span><h1 className="mt-5 font-heading text-3xl font-black uppercase text-navy">{translate("Ficha no disponible")}</h1><p className="mt-2 text-sm leading-relaxed text-slate-500">{translate("No hemos encontrado este jugador o tu cuenta no tiene acceso a su ficha. Vuelve a tus jugadores o contacta con Academy.")}</p><Button asChild className="mt-6 bg-gold font-bold text-navy hover:bg-gold-light"><Link href="/portal/dashboard">{translate("Volver a mis jugadores")}</Link></Button></div>
     }
 
+    const alerts = view ? [] : (await supabase.rpc('family_report_status').eq('child_id', childId)).data || []
+    const reviewing = alerts.some((row:{state:string})=>row.state==='pending')
+    const due = alerts.some((row:{due:boolean;busy:boolean;state:string})=>row.due && !row.busy && row.state!=='pending')
+    const locale = await getLocale()
     // Fetch Latest Metrics
     const { data: metrics } = await supabase
         .from('child_metrics')
@@ -107,6 +111,11 @@ export default async function ChildPage({ params }: { params: Promise<{ childId:
 
     return (
         <div className="space-y-6 md:space-y-8">
+            {(reviewing||due) && <Link href="/portal/pagos" className="block rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+                {reviewing && <p className="font-bold">{{es:'Pago comunicado. Espera la verificación antes de volver a pagar.',ca:'Pagament comunicat. Espera la verificació abans de tornar a pagar.',en:'Payment reported. Wait for verification before paying again.'}[locale]}</p>}
+                {due && <p>{{es:'Hay recibos por revisar. Si ya pagaste, puedes avisar a Secretaría.',ca:'Hi ha rebuts per revisar. Si ja has pagat, pots avisar Secretaria.',en:'You have receipts to review. If you have already paid, let the office know.'}[locale]}</p>}
+                <span className="mt-1 inline-block font-bold underline">{{es:'Ver pagos',ca:'Veure pagaments',en:'View payments'}[locale]} →</span>
+            </Link>}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div className="flex items-center gap-4">
                     <PlayerPhotoEditor key={child.id} childId={child.id} name={child.full_name} avatarUrl={child.avatar_url} />

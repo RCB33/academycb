@@ -30,6 +30,7 @@ import {
     type MonthlyPaymentRow,
 } from "@/app/actions/finance"
 import { toast } from "sonner"
+import { FamilyPaymentQueue } from '@/components/admin/family-payment-queue'
 import { ManualPaymentEditor } from '@/components/admin/manual-payment-editor'
 import Link from 'next/link'
 import { CollectReceiptDialog } from '@/components/admin/collect-receipt-dialog'
@@ -280,6 +281,7 @@ export default function FinancePage() {
                 </div>
             </div>
 
+            <FamilyPaymentQueue onSaved={async () => { await Promise.all([fetchAll(), fetchPaymentGrid()]) }} />
             <Card className="border-none shadow-md bg-white">
                 <CardContent className="py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
                     <div>

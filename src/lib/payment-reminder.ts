@@ -7,6 +7,9 @@ export async function loadPaymentReminder(paymentId:string, db:SupabaseClient) {
     if(!z.string().uuid().safeParse(paymentId).success) throw Error('Recibo no válido')
     const {data:p,error}=await db.from('payments').select('id,ref_id,child_id,description,type,amount,status,due_date,covered_month,child:children(full_name,archived_at),manual_receipt_allocations(amount,paid_date,method,voided_at)').eq('id',paymentId).single()
     if(error||!p||!p.child_id) throw Error('Recibo no disponible o sin jugador vinculado')
+    const reports=await db.from('family_payment_reports').select('id').eq('payment_id',paymentId).eq('state','pending')
+    if(reports.error) throw Error('No se pudo comprobar si la familia ha comunicado el pago.')
+    if(reports.data?.length) throw Error('La familia ha comunicado el pago. Revísalo en Finanzas antes de enviar recordatorios.')
     if(p.type==='academy'&&p.ref_id) {
         const {data:m,error:reviewError}=await db.from('academy_memberships').select('history_review_required,history_reviewed_at').eq('id',p.ref_id).single()
         if(reviewError||!m)throw Error('No se pudo comprobar la revisión de pagos anteriores.')

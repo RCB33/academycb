@@ -1,3 +1,4 @@
+import type { FamilyReportStatus } from '@/lib/payment-reports'
 import { getPortalViewer } from '@/lib/admin-view'
 
 import { MonthlyCardOption, monthlyCardRequests } from '@/components/portal/monthly-card-option'
@@ -44,13 +45,17 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
 
     // Children only come from this guardian; shop receipts only from orders
     // matched to the verified Auth email. Do not replace these with global reads.
-    const [contractsResult, familyChildren, familyMemberships, paymentsResult, orderReceiptsResult] = await Promise.all([
+    const [contractsResult, familyChildren, familyMemberships, paymentsResult, orderReceiptsResult, reportsResult] = await Promise.all([
         supabase.from('academy_checkout_contracts').select('id,membership_id,state,mode,choice,months,unit_cents,fee_cents,total_cents,billing_status,stripe_schedule_id,stripe_subscription_id,academy_contract_collections(id,amount_cents)').eq('owner_id',user.id).eq('mode',paymentMode || 'live').not('state','in','(expired,cancelled)'),
         childIds.length ? supabase.from('children').select('id,full_name,archived_at').in('id',childIds) : Promise.resolve({ data: [], error: null }),
         childIds.length ? supabase.from('academy_memberships').select('*,plan:membership_plans(name,frequency)').in('child_id',childIds).order('start_date',{ascending:false}) : Promise.resolve({ data: [], error: null }),
         childIds.length ? supabase.from('payments').select('*, manual_receipt_allocations(amount,paid_date,method,voided_at)').in('child_id', childIds) : Promise.resolve({ data: [], error: null }),
         orderIds.length ? createAdminClient().from('payments').select('*,manual_receipt_allocations(amount,paid_date,method,voided_at)').eq('type', 'shop').in('ref_id', orderIds) : Promise.resolve({ data: [], error:null }),
+        !view && childIds.length ? supabase.rpc('family_report_status') : Promise.resolve({data:[],error:null}),
     ])
+    if (reportsResult.error) throw Error('No se han podido comprobar los avisos de pago. Actualiza la página antes de pagar.')
+    const reports = new Map((reportsResult.data as FamilyReportStatus[]).map(r=>[r.payment_id,r]))
+    const availableRequests = (billingRequests || []).filter(r => !r.billing_request_items.some((i:{payment_id:string})=>reports.get(i.payment_id)?.state==='pending'))
     const { data: contracts, error: contractsError } = contractsResult
     if (contractsError) throw new Error('No se pudo consultar el estado del pago con tarjeta')
     if (familyChildren.error || familyMemberships.error) throw new Error('No se pudieron cargar los planes de la familia')
@@ -61,19 +66,20 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
     const returnedAttempt = attempts?.find(a => a.id === params.attempt)
     const returnedContract = contracts?.find(c => c.id === params.contract)
     const monthlyEnabled = Boolean(checkoutMode && (checkoutMode === 'test' || process.env.STRIPE_RECURRING_PAYMENTS_ENABLED === 'true'))
-    const monthlyRequestIds = new Set(monthlyCardRequests((billingRequests || []) as BillingRequest[], paymentMode).map(request => request.id))
-    const otherBillingRequests = (billingRequests || []).filter(request => !monthlyRequestIds.has(request.id))
+    const monthlyRequestIds = new Set(monthlyCardRequests(availableRequests as BillingRequest[], paymentMode).map(request => request.id))
+    const otherBillingRequests = availableRequests.filter(request => !monthlyRequestIds.has(request.id))
     const locale = await getLocale()
     // eslint-disable-next-line react-hooks/purity
     const now = Date.now()
     const today = new Date(now).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' })
     const candidates = monthlyCardCandidates(familyMemberships.data || [], academyPayments, (billingRequests || []) as BillingRequest[], contracts || [], paymentMode || 'live', today, now)
-        .filter(m => familyChildren.data?.some(c => c.id === m.child_id && !c.archived_at))
+        .filter(m => familyChildren.data?.some(c => c.id === m.child_id && !c.archived_at)
+            && !academyPayments.some(p=>p.ref_id===m.id && reports.get(p.id)?.state==='pending'))
     const eligibleGuardians = (guardians || []).filter(g => g.child_guardians?.some((cg: { child_id: string }) => candidates.some(m => m.child_id === cg.child_id)))
 
     // Keep only display fields in the client payload. Never send provider sessions or URLs.
     const merged=new Map([...academyPayments,...(orderReceipts||[])].map(p=>[p.id,p]))
-    const receipts:FamilyReceipt[]=[...merged.values()].map(p=>({id:p.id,child_id:p.child_id,ref_id:p.ref_id,type:p.type,description:p.description,amount:Number(p.amount),status:p.status,due_date:p.due_date,paid_at:p.paid_at,method:p.method,covered_month:p.covered_month,manual_receipt_allocations:p.manual_receipt_allocations||[],underReview:familyMemberships.data?.some(m=>m.id===p.ref_id&&m.history_review_required&&!m.history_reviewed_at),downloadable:true,hasInvoice:Boolean(p.stripe_invoice_id)}))
+    const receipts:FamilyReceipt[]=[...merged.values()].map(p=>({id:p.id,report:reports.get(p.id),version:p.updated_at,child_id:p.child_id,ref_id:p.ref_id,type:p.type,description:p.description,amount:Number(p.amount),status:p.status,due_date:p.due_date,paid_at:p.paid_at,method:p.method,covered_month:p.covered_month,manual_receipt_allocations:p.manual_receipt_allocations||[],underReview:familyMemberships.data?.some(m=>m.id===p.ref_id&&m.history_review_required&&!m.history_reviewed_at),downloadable:true,hasInvoice:Boolean(p.stripe_invoice_id)}))
     const plans=(familyMemberships.data||[]).map(m=>({id:m.id,child_id:m.child_id,status:m.status,start_date:m.start_date,end_date:m.end_date,monthly_price:m.monthly_price,agreed_payment_method:m.agreed_payment_method,plan_snapshot:{name:m.plan_snapshot?.name,frequency:m.plan_snapshot?.frequency},plan:m.plan})) as unknown as FamilyPlan[]
     const notices=<>
         {familyMemberships.data?.some(m=>m.history_review_required&&!m.history_reviewed_at)&&<p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">{translate('Secretaría está revisando los pagos anteriores de tu incorporación. Los recibos todavía pueden incluir meses ya abonados. No repitas pagos; te confirmaremos el saldo pendiente.')}</p>}
@@ -83,7 +89,7 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
         {returnedContract&&<><p role="status" className="rounded-xl border p-4 text-sm">{translate(returnedContract.state==='completed'?'Contrato pagado por completo.':returnedContract.state==='active'?'Mensualidades activadas. Los cobros terminarán automáticamente al finalizar el periodo contratado.':'Estamos confirmando tu contrato con Stripe.')}</p><ConfirmationRefresh pending={['creating','open'].includes(returnedContract.state)&&!params.cancelled}/></>}
     </>
     const management=<div className="space-y-4">
-        <MonthlyCardOption requests={(billingRequests||[]) as BillingRequest[]} mode={paymentMode} enabled={monthlyEnabled} now={now} locale={locale} viewOnly={Boolean(view)} legacyInProgress={Boolean(contracts?.some(c=>c.choice==='monthly'&&['creating','open','active'].includes(c.state)))} selfService={eligibleGuardians.length ? <div className="space-y-3">{eligibleGuardians.map(g => {
+        <MonthlyCardOption requests={availableRequests as BillingRequest[]} mode={paymentMode} enabled={monthlyEnabled} now={now} locale={locale} viewOnly={Boolean(view)} legacyInProgress={Boolean(contracts?.some(c=>c.choice==='monthly'&&['creating','open','active'].includes(c.state)))} selfService={eligibleGuardians.length ? <div className="space-y-3">{eligibleGuardians.map(g => {
             const dues = academyPayments.filter(p => p.concept_code === 'monthly' && ['pending','failed'].includes(p.status)
                 && p.due_date && p.due_date >= today.slice(0,7) + '-01'
                 && candidates.some(m => m.id === p.ref_id && g.child_guardians?.some((cg: { child_id: string }) => cg.child_id === m.child_id)))

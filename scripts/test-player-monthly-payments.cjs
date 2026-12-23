@@ -87,3 +87,7 @@ now = '2027-06-01T10:00:00Z'
 assert.doesNotMatch(summary(example), /Mes actual|Al corriente/)
 assert.match(summary(example), /Atrasos.*375,00/)
 console.log('PASS: Madrid month, split balances, future installments, no false arrears, missing, waived, partial, prepayments, rollover and off-season')
+now='2026-12-23T12:00:00Z'
+const underReview=renderToStaticMarkup(React.createElement(PlayerMonthlyPayments,{childId:'child-one',onSaved:async()=>{},payments:[p('12','pending',75,{id:'report',reported:true})]}))
+assert.match(underReview,/Pago comunicado/)
+assert.doesNotMatch(underReview,/data-receipt="report"|Al corriente/)

@@ -124,7 +124,7 @@ export function PaymentsList({ paymentsData, plans, childId, onRefresh }: {
                                         {p.promotion_label && <p className="text-xs">Promoción: {p.promotion_label} · Descuento: {Number(p.discount_amount).toFixed(2)} €</p>}
                                         <p className="text-xs">Vencimiento: {p.due_date ? new Date(`${p.due_date}T12:00:00`).toLocaleDateString('es-ES') : 'Sin fecha'}</p>
                                         <p className="text-xs">Abonado: {receiptBalance(p).paid.toFixed(2)} € · Pendiente: {receiptBalance(p).remaining.toFixed(2)} €</p>
-                                        {['pending', 'failed'].includes(p.status) && receiptBalance(p).remaining > 0 && <PaymentReminderButton id={p.id} />}
+                                        {p.reported ? <Link className="block text-sm font-bold text-amber-800 underline" href="/admin/finanzas">Pago comunicado · Verificar en Finanzas</Link> : ['pending', 'failed'].includes(p.status) && receiptBalance(p).remaining > 0 && <PaymentReminderButton id={p.id} />}
                                         <Button asChild size="sm" variant="outline"><a href={`/api/payments/${p.id}/receipt`} target="_blank" rel="noopener noreferrer">Descargar comprobante</a></Button>
                                         <SharePaymentReceipt id={p.id}/>
                                         {p.manual_receipt_allocations?.length>0 && <ReceiptCollectionHistory paymentId={p.id} onSaved={async()=>{await onRefresh()}}/>}
