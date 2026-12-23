@@ -1,6 +1,6 @@
 'use server'
 
-import { wallPhotoPaths } from '@/lib/wall-photos'
+import { teamWallPaths, wallPhotoPaths } from '@/lib/wall-photos'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import sharp from 'sharp'
@@ -72,14 +72,13 @@ export async function publishCampusPhoto(form: FormData) {
 export async function removeCampusPhoto(id: string) {
   const { supabase, user } = await requireTeamWallAccess()
   if (!z.string().uuid().safeParse(id).success) return { error: 'Publicación no válida.' }
-  const path = `${user.id}/campus/${id}.webp`
   const { data, error } = await supabase.from('community_posts').delete()
-    .eq('id', id).eq('author_user_id', user.id).is('child_id', null).eq('media_path', path)
+    .eq('id', id).eq('author_user_id', user.id).is('child_id', null).in('media_path', teamWallPaths(user.id, id))
     .eq('status', 'published').eq('visibility', 'community')
-    .select('id,photo_count').maybeSingle()
-  if (error) return { error: 'No se pudo eliminar la foto. Vuelve a intentarlo.' }
+    .select('id,photo_count,media_path').maybeSingle()
+  if (error) return { error: 'No se pudo eliminar la publicación. Vuelve a intentarlo.' }
   if (!data) return { error: 'Solo puedes eliminar tus propias publicaciones del muro.' }
-  const { error: storageError } = await supabase.storage.from('community-wall').remove(wallPhotoPaths(path, data.photo_count))
+  const { error: storageError } = await supabase.storage.from('community-wall').remove(wallPhotoPaths(data.media_path, data.photo_count))
   refreshWall()
-  return { success: true, warning: storageError ? 'Foto retirada del muro. Queda pendiente borrar el archivo privado.' : undefined }
+  return { success: true, warning: storageError ? 'Publicación retirada del muro. Queda pendiente borrar el archivo privado.' : undefined }
 }

@@ -42,10 +42,11 @@ const supabase = {
       select() { return this },
       delete() { removing = true; return this },
       eq(key, value) { filters[key] = value; return this },
+      in(key, values) { filters[key] = values; return this },
       is(key, value) { filters[key] = value; return this },
       async maybeSingle() {
         const post = posts.get(filters.id)
-        if (!post || !Object.entries(filters).every(([key, value]) => post[key] === value)) return { data: null }
+        if (!post || !Object.entries(filters).every(([key, value]) => Array.isArray(value) ? value.includes(post[key]) : post[key] === value)) return { data: null }
         if (removing) posts.delete(post.id)
         return { data: post }
       },

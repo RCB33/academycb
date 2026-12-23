@@ -1,3 +1,4 @@
+import { teamWallPaths } from '@/lib/wall-photos'
 import Link from 'next/link'
 import { signWallMedia } from '@/lib/wall-media-server'
 import { requireTeamWallAccess } from '@/lib/worker-access'
@@ -23,7 +24,7 @@ export default async function TeamWallPage({ searchParams }: { searchParams: Pro
     urls: mediaFor(post), video: post.media_type === 'video',
     author: post.child_id ? 'Familia Academy' : 'Academy Costa Brava',
     canRemove: post.author_user_id === user.id && !post.child_id &&
-      post.media_path === `${user.id}/campus/${post.id}.webp`,
+      teamWallPaths(user.id, post.id).includes(post.media_path),
   }))
   return <div className="mx-auto max-w-2xl space-y-5">
     <h1 className="text-3xl font-black text-navy">Muro Academy</h1>

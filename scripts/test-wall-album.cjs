@@ -32,6 +32,7 @@ const db = {
     return {
       select() { return this }, order() { return this }, limit() { return this },
       delete() { deleting=true;return this },
+      in(key, values) { filters[key] = values; return this },
       is(key,value) { filters[key]=value;return this },
       eq(key,value) { filters[key]=value;return this },
       async insert(post) {
@@ -45,7 +46,7 @@ const db = {
         if (table==='signatures') return {data:{consent_options:{portal_internal:consent}}}
         assert.equal(table,'community_posts')
         const post=posts.get(filters.id)
-        if (!post || !Object.entries(filters).every(([key,value])=>post[key]===value)) return {data:null}
+        if (!post || !Object.entries(filters).every(([key,value])=>Array.isArray(value) ? value.includes(post[key]) : post[key]===value)) return {data:null}
         if (deleting) posts.delete(post.id)
         return {data:post}
       },

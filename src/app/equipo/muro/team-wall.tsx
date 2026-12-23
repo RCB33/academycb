@@ -3,6 +3,8 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Trash2 } from 'lucide-react'
+import { isVideo } from '@/lib/wall-video'
+import { uploadWallVideo } from '@/components/portal/upload-wall-video'
 import { WallCarousel } from '@/components/portal/wall-carousel'
 import { WallPhotoPicker, appendWallPhotos, type WallSelection } from '@/components/portal/wall-photo-picker'
 import { publishWallAlbum } from '@/app/actions/wall-album'
@@ -16,6 +18,7 @@ export function TeamWall({ posts, page }: { posts: Post[]; page: number }) {
   const lock = useRef(false)
   const [selection, setSelection] = useState<WallSelection>({ id: '', files: [] })
   const count = selection.files.length
+  const video = count === 1 && isVideo(selection.files[0])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [authorized, setAuthorized] = useState(false)
@@ -27,24 +30,26 @@ export function TeamWall({ posts, page }: { posts: Post[]; page: number }) {
     const form = event.currentTarget
     const fields = new FormData(form)
     setBusy(true)
-    setMessage('Preparando las fotos…')
+    setMessage(video ? 'Subiendo el vídeo…' : 'Preparando las fotos…')
     try {
       fields.set('source', 'campus')
       fields.set('authorized', 'yes')
       fields.set('body', [fields.get('title'), fields.get('description')].filter(Boolean).join('\n\n'))
-      await appendWallPhotos(fields, selection)
-      setMessage('Publicando en el Muro Academy…')
-      const result = count > 1 ? await publishWallAlbum(fields) : await publishCampusPhoto(fields)
+      if (!video) {
+        await appendWallPhotos(fields, selection)
+        setMessage('Publicando en el Muro Academy…')
+      }
+      const result = video ? await uploadWallVideo(fields, selection) : count > 1 ? await publishWallAlbum(fields) : await publishCampusPhoto(fields)
       if (result.error) { setMessage(result.error); return }
       setSelection({ id: '', files: [] })
       form.reset()
       if (composer.current) composer.current.open = false
       setAuthorized(false)
-      setMessage(count > 1 ? `Carrusel publicado con ${count} fotos.` : 'Foto publicada.')
+      setMessage(video ? 'Vídeo publicado.' : count > 1 ? `Carrusel publicado con ${count} fotos.` : 'Foto publicada.')
       if (page > 1) router.replace('/equipo/muro')
       else router.refresh()
     } catch {
-      setMessage('No se pudo confirmar la publicación. Revisa las fotos y vuelve a intentarlo.')
+      setMessage('No se pudo confirmar la publicación. Revisa los archivos y vuelve a intentarlo.')
     } finally {
       lock.current = false
       setBusy(false)
@@ -52,7 +57,7 @@ export function TeamWall({ posts, page }: { posts: Post[]; page: number }) {
   }
 
   async function remove(id: string) {
-    if (lock.current || !confirm('¿Eliminar la publicación y todas sus fotos del Muro Academy?')) return
+    if (lock.current || !confirm('¿Eliminar esta publicación del Muro Academy?')) return
     lock.current = true
     setBusy(true)
     try {
@@ -61,7 +66,7 @@ export function TeamWall({ posts, page }: { posts: Post[]; page: number }) {
       if (result.success && posts.length === 1 && page > 1) router.replace(`/equipo/muro?pagina=${page - 1}`)
       else router.refresh()
     } catch {
-      setMessage('Comprueba la conexión y actualiza la página para ver si se ha retirado la foto.')
+      setMessage('Comprueba la conexión y actualiza la página para ver si se ha retirado la publicación.')
     } finally {
       lock.current = false
       setBusy(false)
@@ -70,24 +75,24 @@ export function TeamWall({ posts, page }: { posts: Post[]; page: number }) {
 
   return <>
     <details ref={composer} className="overflow-hidden rounded-2xl border bg-white shadow-sm">
-      <summary className="cursor-pointer bg-gold px-5 py-4 font-bold text-navy">Publicar fotos</summary>
+      <summary className="cursor-pointer bg-gold px-5 py-4 font-bold text-navy">Publicar fotos o vídeo</summary>
       <form onSubmit={publish} className="p-5">
       <fieldset disabled={busy} className="min-w-0 space-y-4">
         <legend className="sr-only">Nueva publicación</legend>
-        <p className="text-sm text-slate-600">Las fotos se compartirán juntas en una publicación visible para todas las familias de Academy.</p>
+        <p className="text-sm text-slate-600">Tu publicación será visible para todas las familias de Academy.</p>
         <label className="block font-semibold">Título
           <input required minLength={2} maxLength={120} name="title" defaultValue="Academy Costa Brava" className="mt-1 w-full rounded-xl border p-3" />
         </label>
         <label className="block font-semibold">Descripción (opcional)
           <textarea maxLength={1350} rows={2} name="description" className="mt-1 w-full rounded-xl border p-3" />
         </label>
-        <WallPhotoPicker files={selection.files} disabled={busy}
+        <WallPhotoPicker allowVideo files={selection.files} disabled={busy}
           onChange={next => { setSelection(next); setAuthorized(false); setMessage('') }} />
         <label className="flex items-start gap-3 text-sm"><input type="checkbox" required checked={authorized}
           onChange={event => setAuthorized(event.target.checked)} className="mt-0.5 size-5 shrink-0" />
-          He comprobado que todas las personas que aparecen tienen autorización para compartir su imagen en el Muro Academy.</label>
+          He comprobado que todas las personas que aparecen tienen autorización para compartir su imagen y voz en el Muro Academy.</label>
         <button disabled={!count || !authorized || busy} className="w-full rounded-xl bg-gold p-3 font-bold text-navy disabled:opacity-50">
-          {count > 1 ? `Publicar carrusel de ${count} fotos` : 'Publicar foto'}
+          {video ? 'Publicar vídeo' : count > 1 ? `Publicar carrusel de ${count} fotos` : 'Publicar foto'}
         </button>
       </fieldset>
       </form>
