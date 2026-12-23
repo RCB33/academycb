@@ -3,7 +3,9 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const root = 'src/app/(public)'
-const aliases = ['apple-touch-icon.png', 'apple-touch-icon-precomposed.png']
+// iOS also probes size-specific fallback names before the generic icon.
+const aliases = ['', '-120x120', '-240x240'].flatMap(size =>
+  ['', '-precomposed'].map(suffix => 'apple-touch-icon' + size + suffix + '.png'))
 const icon = fs.readFileSync('src/app/apple-icon.png')
 
 async function check() {
@@ -18,7 +20,7 @@ async function check() {
     const count = (source.match(/<main\b/g) || []).length
     if (count !== (file === 'layout.tsx' ? 1 : 0)) issues.push(file)
   }
-  assert.deepEqual(issues, [], 'Public layout owns the main landmark and both iOS icons must match')
+  assert.deepEqual(issues, [], 'Public layout owns the main landmark and all iOS icon aliases must match')
   const origin = process.argv[2]
   if (origin) {
     for (const name of aliases) {
