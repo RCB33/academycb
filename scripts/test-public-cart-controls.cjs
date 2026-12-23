@@ -9,6 +9,46 @@ const cases = [
   ['Desktop Chrome', 'en', /add to basket/i, 'Checking payment options…', 'Decrease quantity', 'Increase quantity', 'Remove item']
 ]
 
+const prompts = {
+  es: ['Selecciona tu talla', 'Selecciona tu color'],
+  ca: ['Selecciona la teva talla', 'Selecciona el teu color'],
+  en: ['Choose your size', 'Choose your colour'],
+}
+
+async function checkOptionPicker(page, locale, press, add) {
+  for (const prompt of prompts[locale]) {
+    const trigger = page.getByRole('button', { name: prompt, exact: true })
+    const id = await page.locator('[id^="shop-product-"]').filter({ has: trigger }).first().getAttribute('id')
+    const card = page.locator('#' + id + ' article')
+    const select = card.locator('select')
+    const options = await select.locator('option:not([value=""])').evaluateAll(nodes =>
+      nodes.map(option => ({ value: option.value, disabled: option.disabled })))
+    const open = card.getByRole('button', { name: prompt })
+    await press(open)
+    const dialog = page.getByRole('dialog', { name: prompt })
+    await dialog.waitFor()
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    assert.equal(await select.inputValue(), '')
+    await press(open)
+    await dialog.waitFor()
+    assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth))
+    const choices = dialog.getByRole('button').filter({ has: page.locator('span.font-bold') })
+    assert.equal(await choices.count(), options.length)
+    for (const [index, option] of options.entries()) {
+      const choice = choices.nth(index)
+      assert.equal(await choice.locator('span').first().innerText(), option.value)
+      assert.equal(await choice.isDisabled(), option.disabled)
+    }
+    const index = options.findIndex(option => !option.disabled)
+    await press(choices.nth(index))
+    await dialog.waitFor({ state: 'hidden' })
+    assert.equal(await select.inputValue(), options[index].value)
+    assert.ok(await card.getByRole('button', { name: add }).isEnabled())
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('academy_cart') || '[]').length), 0)
+  }
+}
+
 async function check(browser, [device, locale, add, pending, minus, plus, remove]) {
   const profile = devices[device]
   const ctx = await browser.newContext({ ...profile, serviceWorkers: 'block' })
@@ -28,6 +68,7 @@ async function check(browser, [device, locale, add, pending, minus, plus, remove
     const page = await ctx.newPage()
     const press = locator => profile.hasTouch ? locator.tap() : locator.click()
     await page.goto(origin + '/tienda')
+    await checkOptionPicker(page, locale, press, add)
     const card = page.locator('#tienda article').filter({ has: page.locator('select option:not([value=""]):enabled') }).last()
     const select = card.locator('select')
     await select.selectOption(await select.locator('option:not([value=""]):enabled').first().getAttribute('value'))
@@ -56,7 +97,7 @@ async function check(browser, [device, locale, add, pending, minus, plus, remove
     }
     await press(control(remove))
     await title.filter({ hasText: '(0)' }).waitFor()
-    console.log('PASS', device, locale, 'loading, labels, touch targets, basket removal')
+    console.log('PASS', device, locale, 'size and colour selection, cancellation, loading, labels, touch targets, basket removal')
   } finally { resume(); await ctx.close() }
 }
 

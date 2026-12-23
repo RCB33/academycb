@@ -41,14 +41,18 @@ function load(file){const m={exports:{}};new Function('module','exports','requir
  assert.equal((await shop.submitOrderJson({...input,items:[{...input.items[0],quantity:0}]})).success,false)
  const {ProductCard}=load('src/components/portal/product-card.tsx'),product={...data,id:input.items[0].product_id,stock:2,sizes:['S','M'],stock_by_size:{S:0,M:2}}
  const withGuide=renderToStaticMarkup(React.createElement(ProductCard,{product:{...product,size_guide_url:guide}}));assert.match(withGuide,/Ver guía de tallas/);assert.doesNotMatch(withGuide,/<iframe/);
- let html=renderToStaticMarkup(React.createElement(ProductCard,{product}));assert.doesNotMatch(html,/Ver guía de tallas/);assert.match(html,/<option value="S" disabled="">S · Agotada/);assert.match(html,/Elige una talla/);assert.match(html,/<button disabled=""/)
- html=renderToStaticMarkup(React.createElement(ProductCard,{product:{...product,sizes:['Única'],stock_by_size:{Única:2}}}));assert.doesNotMatch(html,/<button disabled=""/)
+ let html=renderToStaticMarkup(React.createElement(ProductCard,{product}));assert.doesNotMatch(html,/Ver guía de tallas/);assert.match(html,/<option value="S" disabled="">S · Agotada/);assert.match(html,/Selecciona tu talla/);assert.doesNotMatch(html,/<button[^>]* disabled=""|Añadir al carrito/)
+ html=renderToStaticMarkup(React.createElement(ProductCard,{product:{...product,stock:0,stock_by_size:{S:0,M:0}}}));assert.match(html,/<button[^>]* disabled=""/);assert.match(html,/Producto agotado/);assert.doesNotMatch(html,/Selecciona tu talla/)
+ html=renderToStaticMarkup(React.createElement(ProductCard,{product:{...product,sizes:['Única'],stock_by_size:{Única:2}}}));assert.match(html,/Añadir al carrito/);assert.doesNotMatch(html,/<button[^>]* disabled=""/)
  const accessory={...product,variant_type:'color',sizes:['Azul marino y verde lima','Rojo'],stock_by_size:{'Azul marino y verde lima':2,Rojo:0},size_guide_url:guide}
  assert.equal(productSchema.safeParse({...accessory,updated_at:'2026-12-02T00:00:00Z'}).success,true)
  assert.equal(productSchema.safeParse({...data,variant_type:'unsupported'}).success,false)
  assert.equal(stockBySizeSchema.safeParse({['a'.repeat(81)]:1}).success,false)
- html=renderToStaticMarkup(React.createElement(ProductCard,{product:accessory}));assert.match(html,/Color ·/);assert.match(html,/Elige un color/);assert.match(html,/<option value="Rojo" disabled="">Rojo · Agotado/);assert.doesNotMatch(html,/Ver guía de tallas/)
+ html=renderToStaticMarkup(React.createElement(ProductCard,{product:accessory}));assert.match(html,/Color ·/);assert.match(html,/Selecciona tu color/);assert.doesNotMatch(html,/<button[^>]* disabled=""/);assert.match(html,/<option value="Rojo" disabled="">Rojo · Agotado/);assert.doesNotMatch(html,/Ver guía de tallas/)
  result={data:'fixture-order',error:null};assert.equal((await shop.submitOrderJson({...input,items:[{...input.items[0],size:'Azul marino y verde lima'}]})).success,true);assert.equal(rpcArgs.args.items_input[0].size,'Azul marino y verde lima')
- viewOnly=true;html=renderToStaticMarkup(React.createElement(ProductCard,{product:{...product,sizes:['M']}}));assert.match(html,/<button disabled=""/)
+ cart=[{product_id:product.id,size:'M',quantity:2}]
+ html=renderToStaticMarkup(React.createElement(ProductCard,{product:{...product,sizes:['M']}}));assert.match(html,/<button[^>]* disabled=""/)
+ cart=[];viewOnly=true;html=renderToStaticMarkup(React.createElement(ProductCard,{product}));assert.match(html,/Solo consulta/);assert.doesNotMatch(html,/Selecciona tu talla/)
+ html=renderToStaticMarkup(React.createElement(ProductCard,{product:{...product,sizes:['M']}}));assert.match(html,/<button[^>]* disabled=""/)
  console.log('PASS: product/size validation, stale admin writes, role gate, order key and size propagation, safe errors, rendered stock options and admin view-only. Mock actions, server-rendered components; no providers or browser.')
 })().catch(e=>{console.error(e);process.exitCode=1})
