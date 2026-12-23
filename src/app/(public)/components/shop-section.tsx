@@ -1,13 +1,13 @@
 "use client"
-import { useRef, type ReactElement } from "react"
+import { useRef, useState, type ReactElement } from "react"
 import { useT } from "@/lib/i18n/client"
 import { ProductCard } from "@/components/portal/product-card"
-import { Button } from "@/components/ui/button"
-import { ArrowRight, ChevronRight } from "lucide-react"
+import { categories, displayProduct, sortCatalog, type Category } from "@/lib/shop-display"
+import { ListFilter, ChevronRight } from "lucide-react"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import type { StoreProduct } from "@/lib/public-catalog"
 
-function Catalog({ products, children }: { products: StoreProduct[], children: ReactElement }) {
+function Catalog({ products, children, reset }: { reset: () => void, products: StoreProduct[], children: ReactElement }) {
     const t = useT()
     const selected = useRef<string | null>(null)
     const price = new Intl.NumberFormat(t.locale, { style: "currency", currency: "EUR" })
@@ -40,13 +40,13 @@ function Catalog({ products, children }: { products: StoreProduct[], children: R
                             <DialogClose asChild>
                                 <button
                                     type="button"
-                                    onClick={() => { selected.current = "shop-product-" + product.id }}
+                                    onClick={() => { reset(); selected.current = "shop-product-" + product.id }}
                                     className="flex w-full items-center gap-3 p-4 text-left text-sm hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold"
                                 >
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
                                     <img src={product.image_url || "/logo-academy.png"} alt="" className="size-14 shrink-0 rounded-lg object-cover" />
                                     <span className="min-w-0 flex-1 break-words font-semibold">
-                                        {product.name}
+                                        {product.catalog_name || t(displayProduct(product).title)}
                                         {product.stock === 0 && <span className="block text-xs text-slate-600">{t("Producto agotado")}</span>}
                                     </span>
                                     <span className="whitespace-nowrap font-bold">{price.format(product.price)}</span>
@@ -61,55 +61,52 @@ function Catalog({ products, children }: { products: StoreProduct[], children: R
     )
 }
 
-export default function ShopSection({ products }: { products: StoreProduct[] }) {
-    const translate = useT()
-
-    return (
-        <section id="tienda" className="py-24 bg-white relative overflow-hidden">
-            <div className="container relative z-10">
-                <div className="flex flex-col md:flex-row justify-between items-end mb-16 gap-6">
-                    <div className="max-w-2xl">
-                        <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-sm font-bold text-primary backdrop-blur-md mb-4 tracking-widest uppercase">
-                            {translate("Equipación oficial")}</span>
-                        <h2 className="font-heading text-5xl md:text-7xl font-bold text-navy mb-4 uppercase">
-                            {translate("Nuestra ")}<span className="text-primary">{translate("Tienda")}</span>
-                        </h2>
-                        <p className="text-xl text-gray-600">
-                            {translate("Viste los colores de la academia. Productos de alta calidad diseñados para el máximo rendimiento.")}</p>
-                    </div>
-                    <Catalog products={products}>
-                        <Button type="button" variant="outline" className="hidden md:flex border-2 border-primary text-navy hover:bg-primary font-heading font-bold uppercase tracking-wider h-12 px-8">
-                            {translate("Ver Catálogo Completo")}<ArrowRight className="ml-2 h-5 w-5" />
-                        </Button>
-                    </Catalog>
+export default function ShopSection({ products, portal = false }: { products: StoreProduct[], portal?: boolean }) {
+    const t = useT()
+    const [active, setActive] = useState<Category | 'all'>('all')
+    const sorted = sortCatalog(products)
+    const filtered = sorted.filter(product => active === 'all' || displayProduct(product).category === active)
+    const filters = { all: 'Todo', ...categories }
+    const catalogue = <Catalog products={sorted} reset={() => setActive('all')}>
+        <button type="button" className="flex min-h-11 items-center gap-2 rounded-xl border border-current/40 px-4 text-sm font-bold hover:border-gold">
+            <ListFilter size={17} aria-hidden />{t("Ver Catálogo Completo")}
+        </button>
+    </Catalog>
+    return <section id="tienda" className={portal ? 'text-navy' : 'min-h-screen bg-slate-50 pb-16 text-navy'}>
+        {!portal && <div className="relative isolate overflow-hidden bg-navy text-white">
+            <svg aria-hidden className="pointer-events-none absolute -right-10 top-1/2 -z-10 w-[340px] -translate-y-1/2 -rotate-[22deg] text-white/10 md:right-[15%] md:w-[500px]" viewBox="0 0 360 224" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M2 2H358V222H2Z M180 2V222 M2 48H58V176H2 M358 48H302V176H358 M2 82H24V142H2 M358 82H336V142H358"/>
+                <circle cx="180" cy="112" r="36"/><circle cx="180" cy="112" r="2" fill="currentColor"/>
+                <path d="M58 84Q85 112 58 140 M302 84Q275 112 302 140"/>
+            </svg>
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-8 sm:py-8">
+                <div>
+                    <p className="mb-1 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.2em] text-gold"><span className="h-0.5 w-7 bg-gold"/>Academy Costa Brava</p>
+                    <h1 className="font-heading text-4xl font-extrabold uppercase tracking-tight sm:text-6xl">{t('Tienda oficial')}</h1>
                 </div>
-
-                {products.length === 0 ? (
-                    <div className="rounded-3xl border border-dashed border-slate-300 bg-slate-50 px-6 py-16 text-center">
-                        <h3 className="font-heading text-2xl font-bold text-navy uppercase">{translate("Catálogo en preparación")}</h3>
-                        <p className="mt-2 text-slate-500">{translate("Publicaremos aquí los productos disponibles cuando estén confirmados.")}</p>
-                    </div>
-                ) : <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-                    {products.map(product => (
-                        <div
-                            key={product.id}
-                            id={"shop-product-" + product.id}
-                            role="group"
-                            aria-label={product.name}
-                            tabIndex={-1}
-                            className="grid min-w-0 scroll-mt-24 rounded-2xl focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-4"
-                        >
-                            <ProductCard product={product} />
-                        </div>
-                    ))}
-                </div>}
-
-                <Catalog products={products}>
-                    <Button type="button" className="mt-16 w-full h-14 bg-primary text-navy font-heading font-bold uppercase tracking-wider rounded-2xl md:hidden">
-                        {translate("Ver Catálogo Completo")}
-                    </Button>
-                </Catalog>
+                {catalogue}
             </div>
-        </section>
-    )
+        </div>}
+        <div className={portal ? '' : 'mx-auto max-w-7xl px-3 sm:px-8'}>
+            {products.length > 0 && <div className="flex flex-wrap items-center justify-between gap-4 py-4 sm:py-6">
+                <div role="group" aria-label={t('Categorías de la tienda')} className="flex w-full flex-wrap gap-1.5 sm:w-auto sm:gap-2">
+                    {(Object.keys(filters) as (keyof typeof filters)[]).map(key =>
+                        <button key={key} type="button" aria-pressed={key === active} onClick={() => setActive(key)}
+                            className="min-h-11 grow rounded-xl border border-slate-200 bg-white px-2 text-xs font-bold hover:border-gold aria-pressed:border-navy aria-pressed:bg-navy aria-pressed:text-white max-[386px]:basis-[46%] sm:px-5 sm:text-sm">
+                            {t(filters[key])}
+                        </button>)}
+                </div>
+                {portal && catalogue}
+            </div>}
+            {filtered.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+                {filtered.map(product => <div key={product.id} id={"shop-product-" + product.id}
+                    role="group" aria-label={product.name} tabIndex={-1}
+                    className="grid min-w-0 scroll-mt-44 rounded-2xl focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-4 lg:scroll-mt-24">
+                    <ProductCard product={product} />
+                </div>)}
+            </div> : <p role="status" className="rounded-2xl border bg-white p-8 text-center">
+                {t(products.length ? 'No hay productos en esta categoría.' : 'Catálogo en preparación')}
+            </p>}
+        </div>
+    </section>
 }

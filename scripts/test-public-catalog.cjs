@@ -23,10 +23,14 @@ async function check(browser, device, locale, trigger, title) {
     const panel = page.getByRole('dialog', { name: title })
     const options = panel.locator('li button')
     await page.waitForLoadState('load')
-    const sizes = cards.locator('select').filter({ has: page.locator('option:enabled:not([value=""])') }).first()
-    const variant = await sizes.count() && await sizes.locator('option:enabled:not([value=""])').last().getAttribute('value')
-    if (variant) await sizes.selectOption(variant)
-
+    const filters = page.locator('#tienda button[aria-pressed]')
+    assert.equal(await filters.count(),4)
+    for (const filter of await filters.all()) {
+      await press(filter)
+      assert.equal(await filter.getAttribute('aria-pressed'),'true')
+      assert.ok(await cards.count() < names.length || await filters.first().getAttribute('aria-pressed') === 'true')
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
+    }
     await press(open)
     await panel.waitFor()
     assert.equal(await options.count(), names.length)
@@ -49,10 +53,10 @@ async function check(browser, device, locale, trigger, title) {
         const rect = card.getBoundingClientRect()
         return document.activeElement === card.parentElement && rect.top >= 64 && rect.top < innerHeight
       }, index)
-      if (variant) assert.equal(await sizes.inputValue(), variant)
+      assert.deepEqual(await cards.locator('h3').allTextContents(),names)
     }
     assert.deepEqual(errors, [])
-    console.log('PASS', device, locale, names.length, 'products, dismiss, first and last, variant retained:', !!variant)
+    console.log('PASS', device, locale, names.length, 'products, dismiss, first and last, filters and reset')
   } finally {
     await context.close()
   }

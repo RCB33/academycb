@@ -12,11 +12,12 @@ import { upsertProduct, hideProduct } from '@/app/actions/admin-shop'
 import { SizeGuide } from '@/components/portal/size-guide'
 import { sizeGuideFileError, SIZE_GUIDE_TYPES, standardClothingSizes } from '@/lib/size-guide'
 import { createClient } from '@/lib/supabase/client'
+import { categories, displayProduct, sortCatalog, type Category } from '@/lib/shop-display'
 import { productSchema, type StoreProduct } from '@/lib/store-inventory'
 
 type SizeRow = { size: string; stock: string }
 const defaultSizeRows = () => standardClothingSizes.map(size => ({ size, stock: '0' }))
-const emptyForm = { id: undefined as string | undefined, updated_at: undefined as string | undefined, name: '', description: '', price: '', image_url: '', size_guide_url: null as string | null, variant_type: 'size' as 'size' | 'color', is_active: true }
+const emptyForm = { catalog_name: '', catalog_category: '' as Category | '', catalog_position: '', id: undefined as string | undefined, updated_at: undefined as string | undefined, name: '', description: '', price: '', image_url: '', size_guide_url: null as string | null, variant_type: 'size' as 'size' | 'color', is_active: true }
 export function ProductsTable({ products }: { products: StoreProduct[] }) {
   const router = useRouter()
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [search, setSearch] = useState('')
@@ -30,7 +31,9 @@ export function ProductsTable({ products }: { products: StoreProduct[] }) {
   const inFlight = useRef(false)
   const reusableGuides = products.filter((p, index, list) => p.size_guide_url && list.findIndex(other => other.size_guide_url === p.size_guide_url) === index)
   function edit(product?: StoreProduct) {
-    setForm(product ? { id: product.id, updated_at: product.updated_at, name: product.name, description: product.description || '', price: String(product.price), image_url: product.image_url || '', size_guide_url: product.size_guide_url || null, variant_type: product.variant_type || 'size', is_active: !!product.is_active } : emptyForm)
+    setForm(product ? {
+      catalog_name: product.catalog_name || '', catalog_category: product.catalog_category || '',
+      catalog_position: product.catalog_position?.toString() || '', id: product.id, updated_at: product.updated_at, name: product.name, description: product.description || '', price: String(product.price), image_url: product.image_url || '', size_guide_url: product.size_guide_url || null, variant_type: product.variant_type || 'size', is_active: !!product.is_active } : emptyForm)
     setSizes(product ? Object.entries(product.stock_by_size || {}).map(([size, stock]) => ({ size, stock: String(stock) })) : defaultSizeRows())
     setGuideFile(null); setFile(null); setPreview(''); setMode('file'); setError(''); setOpen(true)
   }
@@ -46,7 +49,10 @@ export function ProductsTable({ products }: { products: StoreProduct[] }) {
     const labels = sizes.map(row => row.size.trim())
     if (new Set(labels.map(s => s.toLowerCase())).size !== labels.length || sizes.some(row => !/^\d+$/.test(row.stock))) { setError('Cada opción debe ser distinta y sus unidades un número entero desde cero.'); return }
     const stock_by_size = Object.fromEntries(sizes.map(row => [row.size.trim(), Number(row.stock)]))
-    const payload = { ...form, price: form.price === '' ? NaN : Number(form.price), stock_by_size }
+    const payload = { ...form,
+      catalog_name: form.catalog_name.trim() || null, catalog_category: form.catalog_category || null,
+      catalog_position: form.catalog_position ? Number(form.catalog_position) : null,
+      price: form.price === '' ? NaN : Number(form.price), stock_by_size }
     const validation = productSchema.safeParse({ ...payload, image_url: mode === 'file' && file ? 'https://upload.invalid/photo.jpg' : form.image_url })
     if (!validation.success) { setError(validation.error.issues[0]?.message || 'Revisa los datos del producto.'); return }
     inFlight.current = true; setBusy(true); setError('')
@@ -86,11 +92,12 @@ export function ProductsTable({ products }: { products: StoreProduct[] }) {
   return <div className="space-y-5">
     <div className="flex flex-wrap gap-3"><Input aria-label="Buscar producto" placeholder="Buscar producto…" value={search} onChange={e => setSearch(e.target.value)} className="max-w-sm bg-white" /><Button onClick={() => edit()} className="bg-gold text-navy"><Plus className="mr-2 h-4 w-4" />Añadir producto</Button></div>
     <p className="text-sm text-slate-600">Configura ropa por tallas y accesorios por colores, con unidades disponibles para cada opción. Los pedidos las reservan al enviarse; cancelar un pedido sin cobros devuelve sus unidades. Para ropa sin tallas, usa «Única».</p>
-    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{products.filter(p => p.name.toLowerCase().includes(search.toLowerCase())).map(product => <article key={product.id} className="overflow-hidden rounded-2xl border bg-white shadow-sm">
+    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{sortCatalog(products).filter(p => [p.name, displayProduct(p).title].some(title => title.toLowerCase().includes(search.toLowerCase()))).map(product => <article key={product.id} className="overflow-hidden rounded-2xl border bg-white shadow-sm">
       {/* Uploaded and externally linked product images use the same rendering. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={product.image_url || '/logo-academy.png'} alt={product.name} className="aspect-[4/3] w-full object-cover" />
       <div className="space-y-3 p-4"><div className="flex justify-between gap-3"><h3 className="font-bold">{product.name}</h3><strong>{Number(product.price).toFixed(2)} €</strong></div><p className="text-sm text-slate-600">{product.description}</p>
+        <p className="text-sm font-semibold text-navy">{displayProduct(product).title} · {categories[displayProduct(product).category]} · Posición {displayProduct(product).position}</p>
         {!product.is_active && <p className="font-semibold text-amber-800">Oculto en la tienda</p>}
         <div className="flex flex-wrap gap-2">{Object.entries(product.stock_by_size || {}).map(([size, stock]) => <span key={size} className={`rounded-lg px-2 py-1 text-sm ${stock > 0 ? 'bg-slate-100' : 'bg-red-50 text-red-700'}`}>{size}: {stock > 0 ? `${stock} ud.` : 'agotada'}</span>)}</div>
         <p className="text-xs font-semibold text-slate-500">{product.variant_type === 'color' ? 'Accesorio · colores' : 'Ropa · tallas'}</p>{product.variant_type !== 'color' && <SizeGuide url={product.size_guide_url} productName={product.name} />}
@@ -102,6 +109,22 @@ export function ProductsTable({ products }: { products: StoreProduct[] }) {
     <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value) }}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle>{form.id ? 'Editar producto' : 'Nuevo producto'}</DialogTitle><DialogDescription>Foto, precio y existencias por talla o color.</DialogDescription></DialogHeader>
       <form onSubmit={save} className="space-y-5"><fieldset disabled={busy} className="space-y-4 disabled:opacity-60">
         <label className="block space-y-2"><span className="font-semibold">Título del producto</span><Input required maxLength={120} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
+        <fieldset className="grid gap-3 rounded-xl border bg-slate-50 p-4 sm:grid-cols-2">
+          <legend className="px-1 font-bold">Presentación en la tienda</legend>
+          <label className="space-y-1 sm:col-span-2"><span>Nombre corto</span>
+            <Input placeholder="Automático según el título" maxLength={60} value={form.catalog_name} onChange={e=>setForm({...form,catalog_name:e.target.value})} />
+          </label>
+          <label className="grid gap-1"><span>Categoría</span>
+            <select className="rounded-md border bg-white p-2" value={form.catalog_category} onChange={e=>setForm({...form,catalog_category:e.target.value as Category | ''})}>
+              <option value="">Automática</option>
+              {Object.entries(categories).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1"><span>Posición</span>
+            <Input type="number" placeholder="Automática" min={1} max={999} step={1} value={form.catalog_position} onChange={e=>setForm({...form,catalog_position:e.target.value})}/>
+          </label>
+          <p className="text-xs text-slate-600 sm:col-span-2">Usa 1 para mostrarlo primero. El nombre corto solo aparece en el catálogo. Los pedidos mantienen el título completo.</p>
+        </fieldset>
         <label className="block space-y-2"><span className="font-semibold">Descripción</span><Textarea maxLength={1000} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
         <label className="block space-y-2"><span className="font-semibold">Precio (€)</span><Input required type="number" min="0" max="100000" step="0.01" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} /></label>
         <label className="block space-y-2"><span className="font-semibold">Tipo de producto</span><select aria-label="Tipo de producto" className="min-h-11 w-full rounded-lg border bg-white px-3" value={form.variant_type} onChange={e => { const variant_type=e.target.value as 'size'|'color'; setForm({...form,variant_type}); if(!form.id && sizes.every(r=>r.stock==='0')) setSizes(variant_type==='color'?[{size:'',stock:'0'}]:defaultSizeRows()); }}><option value="size">Ropa · elegir talla</option><option value="color">Accesorio · elegir color</option></select></label>
