@@ -162,7 +162,7 @@ function EnrollmentFields({
             </section>
             {!!invalidFields.length && <div ref={feedbackRef} tabIndex={-1} role="alert" className="scroll-mt-40 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">
                 <p className="font-bold">{translate('La solicitud todavía no se ha enviado. Revisa estos campos:')}</p>
-                <ul className="mt-3 space-y-3">{invalidFields.map(({ field, label, message }, index) => <li key={index}><button type="button" onClick={() => focusInvalidField(field)} className="text-left underline underline-offset-2"><strong>{label}</strong>: {message}</button></li>)}</ul>
+                <ul className="mt-3 space-y-3">{invalidFields.map(({ field, label, message }, index) => <li key={index}><button type="button" onClick={() => focusInvalidField(field)} className="text-left underline underline-offset-2"><strong>{label}</strong>: {translate(message)}</button></li>)}</ul>
                 <p className="mt-3">{translate('Pulsa un campo para corregirlo. Tus datos se mantienen.')}</p>
             </div>}
             {translate(state.error && <p ref={feedbackRef} tabIndex={-1} className="scroll-mt-40 rounded-xl bg-red-50 p-4 text-sm font-medium text-red-700" role="alert">{translate(state.error)}</p>)}

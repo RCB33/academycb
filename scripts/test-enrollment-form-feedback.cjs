@@ -23,6 +23,17 @@ function render(){cursor=0;const wrapper=Form(props);return wrapper.props.childr
 const validator=load('src/lib/form-validation.ts')
 function field(label,valid=false,player='Jugador 1') {return{willValidate:true,validity:{valid},validationMessage:'Completa este campo.',getAttribute:()=>label,closest:()=>({getAttribute:()=>player}),focus(o){this.focused=o},scrollIntoView(o){this.scrolled=o}}}
 ;(async()=>{
+ const samples=[
+  ['text','INPUT','valueMissing','Completa este campo.'],
+  ['select-one','SELECT','valueMissing','Selecciona una opción.'],
+  ['checkbox','INPUT','valueMissing','Marca esta casilla para continuar.'],
+  ['email','INPUT','typeMismatch','Escribe un correo electrónico válido.']
+ ]
+ for(const [type,tagName,flag,expected] of samples) {
+  const element={...field('Campo'),type,tagName,validity:{valid:false,[flag]:true},validationMessage:'English browser warning including private input'}
+  assert.equal(validator.invalidFormFields({elements:[element]})[0].message,expected)
+  for(const lang of ['ca','en']) assert.ok(JSON.parse(fs.readFileSync('src/lib/i18n/'+lang+'.json','utf8'))[expected])
+ }
  const birth=field('Día de nacimiento'),date=field('Fecha de incorporación'),hidden=field('hidden');hidden.willValidate=false
  const form={elements:[birth,date,hidden],fd:new realFormData()};form.fd.set('child_name','Fixture')
  const fields=validator.invalidFormFields(form);assert.equal(fields.length,2);assert.equal(fields[0].label,'Jugador 1 · Día de nacimiento')

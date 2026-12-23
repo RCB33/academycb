@@ -1,5 +1,22 @@
 export type InvalidField = { field: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement; label: string; message: string }
 
+// Browser validationMessage uses the device language and can echo the typed email.
+// Keep native validity and translate these messages with the form's locale.
+function validationHint(field: InvalidField['field']) {
+    const v = field.validity
+    if (v.customError) return field.validationMessage
+    if (v.valueMissing) {
+        if (field.type === 'checkbox') return 'Marca esta casilla para continuar.'
+        if (field.type === 'radio' || field.tagName === 'SELECT') return 'Selecciona una opción.'
+        return 'Completa este campo.'
+    }
+    if (v.typeMismatch && field.type === 'email') return 'Escribe un correo electrónico válido.'
+    if (v.rangeUnderflow || v.rangeOverflow) return 'Elige un valor dentro del intervalo permitido.'
+    if (v.tooShort) return 'El texto es demasiado corto.'
+    if (v.tooLong) return 'El texto es demasiado largo.'
+    return 'Revisa el formato de este campo.'
+}
+
 // Keep native constraints, but provide persistent feedback instead of relying
 // on a mobile browser bubble which may be hidden by the sticky header.
 export function invalidFormFields(form: HTMLFormElement): InvalidField[] {
@@ -15,7 +32,7 @@ export function invalidFormFields(form: HTMLFormElement): InvalidField[] {
         }
         const player = field.closest('[data-player]')?.getAttribute('data-player')
         if (player) label = `${player} · ${label}`
-        return [{ field, label: label || field.name || 'Campo obligatorio', message: field.validationMessage }]
+        return [{ field, label: label || field.name || 'Campo obligatorio', message: validationHint(field) }]
     })
 }
 
