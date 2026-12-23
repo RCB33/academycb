@@ -1,5 +1,10 @@
 import { receiptBalance, type ReceiptAllocation } from './receipt-balance'
 
+export function currentAcademyMonth(date = new Date()) {
+    const parts = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit' }).formatToParts(date)
+    return `${parts.find(part => part.type === 'year')!.value}-${parts.find(part => part.type === 'month')!.value}`
+}
+
 export type MonthlyReceipt = { amount:number|string; status:string; concept_code?:string|null; covered_month?:string|null; type?:string|null; manual_receipt_allocations?:ReceiptAllocation[]|null }
 export type MonthlyStatus = 'paid'|'partial'|'pending'|'waived'|'missing'
 export function monthlyPaymentStatus(payments:MonthlyReceipt[], month:string):MonthlyStatus {

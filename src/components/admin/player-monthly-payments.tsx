@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { monthlyPaymentStatus, type MonthlyReceipt } from '@/lib/monthly-payment-status'
+import { currentAcademyMonth, monthlyPaymentStatus, type MonthlyReceipt, type MonthlyStatus } from '@/lib/monthly-payment-status'
 import { receiptBalance } from '@/lib/receipt-balance'
 import { MonthlyPaymentDot } from './monthly-payment-dot'
 import { CollectReceiptDialog } from './collect-receipt-dialog'
@@ -27,12 +27,39 @@ const colors = {
     missing: 'border-slate-200 bg-slate-50',
 }
 
+type MonthBalance = { month: string; status: MonthlyStatus; paid: number; remaining: number }
+
+function CurrentMonth({ row }: { row: MonthBalance }) {
+    const details = {
+        paid: ['Al corriente', `Abonado · ${money(row.paid)}`, 'text-emerald-900'],
+        pending: ['Pendiente de pago', `Por pagar · ${money(row.remaining)}`, 'text-rose-900'],
+        partial: ['Pago parcial', `Abonado ${money(row.paid)} · Saldo ${money(row.remaining)}`, 'text-amber-900'],
+        waived: ['Cuota bonificada', 'Sin importe a cobrar', 'text-sky-900'],
+        missing: ['Sin cuota creada', 'Sin recibo para comprobar el pago', 'text-slate-700'],
+    }
+    const [title, detail, tone] = details[row.status]
+    return <div className={`rounded-xl border p-4 ${colors[row.status]} ${tone}`}>
+        <p className="text-xs font-bold uppercase tracking-wide">Mes actual · {monthName(row.month)} {row.month.slice(0, 4)}</p>
+        <p className="mt-1 text-xl font-black">{title}</p>
+        <p className="mt-1 text-sm">{detail}</p>
+    </div>
+}
+
+function BalanceGroup({ rows, future = false }: { rows: MonthBalance[]; future?: boolean }) {
+    const total = rows.reduce((sum, row) => sum + Math.round(row.remaining * 100), 0) / 100
+    const tone = !rows.length ? 'border-slate-200 bg-slate-50 text-slate-700'
+        : future ? 'border-blue-200 bg-blue-50 text-blue-900' : 'border-rose-200 bg-rose-50 text-rose-900'
+    return <div className={`rounded-xl border p-4 ${tone}`}>
+        <p className="text-xs font-bold uppercase tracking-wide">{future ? 'Cuotas futuras' : 'Atrasos'}</p>
+        <p className="mt-1 text-xl font-black">{money(total)}</p>
+        <p className="mt-1 text-sm first-letter:uppercase">{rows.length ? rows.map(row => monthName(row.month)).join(', ')
+            : future ? 'Sin cuotas futuras pendientes' : 'Sin atrasos registrados'}</p>
+    </div>
+}
+
 export function PlayerMonthlyPayments({ payments, onViewPayments, childId, onSaved }: { payments: PlayerReceipt[]; onViewPayments?: () => void; childId?: string; onSaved?: () => Promise<void> }) {
     const headingId = useId()
-    const [currentMonth] = useState(() => {
-        const parts = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit' }).formatToParts(new Date())
-        return `${parts.find(part => part.type === 'year')!.value}-${parts.find(part => part.type === 'month')!.value}`
-    })
+    const [currentMonth] = useState(currentAcademyMonth)
     const [season, setSeason] = useState(() => Number(currentMonth.slice(0, 4)) - (Number(currentMonth.slice(5, 7)) < 9 ? 1 : 0))
     const months = Array.from({ length: 9 }, (_, index) => `${season + (index >= 4 ? 1 : 0)}-${String((index + 8) % 12 + 1).padStart(2, '0')}`)
     const active = payments.filter(p => p.type === 'academy' && p.concept_code === 'monthly' && !['cancelled', 'refunded'].includes(p.status))
@@ -42,12 +69,16 @@ export function PlayerMonthlyPayments({ payments, onViewPayments, childId, onSav
         return {
             month,
             receipts,
+            scheduled: month > currentMonth && balances.some(balance => balance.remaining > 0),
             status: monthlyPaymentStatus(payments, month),
             paid: balances.reduce((sum, balance) => sum + Math.round(balance.paid * 100), 0) / 100,
             remaining: balances.reduce((sum, balance) => sum + Math.round(balance.remaining * 100), 0) / 100,
         }
     })
     const owing = rows.filter(row => row.status === 'pending' || row.status === 'partial')
+    const current = rows.find(row => row.month === currentMonth)
+    const overdue = owing.filter(row => row.month < currentMonth)
+    const upcoming = owing.filter(row => row.month > currentMonth)
     const missing = rows.filter(row => row.status === 'missing')
     const unassigned = payments.filter(p => p.type === 'academy' && !p.covered_month && !p.concept_code && !['cancelled', 'refunded'].includes(p.status))
         .concat(active.filter(p => !p.covered_month))
@@ -64,18 +95,22 @@ export function PlayerMonthlyPayments({ payments, onViewPayments, childId, onSav
                 <button type="button" aria-label="Temporada siguiente" onClick={() => setSeason(year => year + 1)} className="rounded-lg border px-3 py-2 font-bold">→</button>
             </div>
         </div>
-        {onSaved && <p className="text-sm text-slate-600">En cada mes pendiente, pulsa «Registrar pago» e indica cuánto recibiste y en qué fecha. Un pago en efectivo no cambia la forma de pago acordada para los siguientes meses. Los cobros de Stripe se actualizan automáticamente.</p>}
-        {owing.length > 0 && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-900"><strong>Falta por pagar: {money(owing.reduce((sum, row) => sum + Math.round(row.remaining * 100), 0) / 100)}.</strong> Meses con saldo pendiente: {owing.map(row => monthName(row.month)).join(', ')}.</p>}
+        <div role="status" aria-label="Resumen de cuotas de la temporada" className={`grid gap-3 ${current ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+            {current && <CurrentMonth row={current} />}
+            <BalanceGroup rows={overdue} />
+            <BalanceGroup rows={upcoming} future />
+        </div>
+        {onSaved && <p className="text-sm text-slate-600">Para apuntar un cobro, pulsa «Registrar pago» en el mes correspondiente e indica cuánto recibiste y en qué fecha. Un pago en efectivo no cambia la forma de pago acordada para los siguientes meses. Los cobros de Stripe se actualizan automáticamente.</p>}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {rows.map(row => <article key={row.month} aria-label={`${monthName(row.month)} ${row.month.slice(0, 4)}`} className={`rounded-xl border p-3 ${colors[row.status]}`}>
+            {rows.map(row => <article key={row.month} aria-label={`${monthName(row.month)} ${row.month.slice(0, 4)}`} className={`rounded-xl border p-3 ${row.scheduled ? 'border-blue-200 bg-blue-50' : colors[row.status]}`}>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
                     <h3 className="font-bold capitalize text-navy">{monthName(row.month)} <span className="text-xs font-normal text-slate-500">{row.month.slice(0, 4)}</span></h3>
                     {row.month === currentMonth && <span className="text-xs font-semibold text-navy">Mes actual</span>}
                 </div>
-                <MonthlyPaymentDot status={row.status} />
+                <MonthlyPaymentDot status={row.status} future={row.scheduled} />
                 {row.status === 'missing' ? <p className="mt-2 text-xs text-slate-600">Sin recibo para comprobar el pago.</p> : <div className="mt-2 space-y-1 text-xs text-slate-700">
                     <p>Abonado: <strong>{money(row.paid)}</strong></p>
-                    {row.remaining > 0 ? <p className="font-bold text-rose-800">Falta: {money(row.remaining)}</p> : <p>{row.status === 'waived' ? 'Cuota sin importe a cobrar.' : 'Recibos del mes cobrados.'}</p>}
+                    {row.remaining > 0 ? <p className={row.scheduled ? 'font-bold text-blue-900' : 'font-bold text-rose-800'}>{row.scheduled ? 'Por pagar' : 'Falta'}: {money(row.remaining)}</p> : <p>{row.status === 'waived' ? 'Cuota sin importe a cobrar.' : 'Recibos del mes cobrados.'}</p>}
                 </div>}
                 {row.receipts.map(receipt => {
                     const balance = receiptBalance(receipt)

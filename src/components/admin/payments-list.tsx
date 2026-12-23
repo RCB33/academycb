@@ -45,9 +45,9 @@ export function PaymentsList({ paymentsData, plans, childId, onRefresh }: {
                     <p className="text-[10px] text-green-500">{paidCount} recibos</p>
                 </div>
                 <div className="bg-amber-50 rounded-xl p-3 border border-amber-100">
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-amber-600">Pendiente</p>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-amber-600">Total pendiente</p>
                     <p className="text-xl font-black text-amber-700">{totalPending}€</p>
-                    <p className="text-[10px] text-amber-500">{pendingCount} recibos</p>
+                    <p className="text-[10px] text-amber-500">{pendingCount} recibos · Incluye cuotas futuras</p>
                 </div>
                 <div className="bg-blue-50 rounded-xl p-3 border border-blue-100">
                     <p className="text-[10px] font-bold uppercase tracking-widest text-blue-600">Membresías</p>
