@@ -16,3 +16,9 @@ export async function requireWorkerAccess(section?: WorkerSection) {
     if (section && !sections.includes(section)) throw new Error('No tienes permiso para esta sección.')
     return { ...actor, admin, sections }
 }
+
+export async function requireTeamWallAccess() {
+    const actor = await requireWorkerAccess()
+    if (!actor.sections.length) throw new Error('No tienes ninguna sección activa.')
+    return actor
+}

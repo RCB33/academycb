@@ -60,8 +60,7 @@ const code = ts.transpileModule(source, { compilerOptions: {
 new Function('module','exports','require',code)(moduleUnderTest, moduleUnderTest.exports, name => {
   if (name === '@/lib/wall-photos') return wallPhotos.exports
   if (name === 'next/cache') return { revalidatePath() {} }
-  if (name === '@/lib/worker-access') return { async requireWorkerAccess(section) {
-    assert.equal(section, 'campus')
+  if (name === '@/lib/worker-access') return { async requireTeamWallAccess() {
     if (!permitted) throw Error('denied')
     return { supabase, user: { id: actor } }
   }}

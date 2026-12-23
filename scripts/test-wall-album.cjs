@@ -66,7 +66,7 @@ function load(path) {
     if (name==='@/lib/wall-photos') return load('src/lib/wall-photos.ts')
     if (name==='next/cache') return {revalidatePath(){}}
     if (name==='@/lib/auth') return {requireUser:()=>access('family'),requireAdmin:()=>access('admin')}
-    if (name==='@/lib/worker-access') return {requireWorkerAccess:section=>access(section)}
+    if (name==='@/lib/worker-access') return {requireTeamWallAccess:()=>access('campus')}
     return require(name)
   })
   return result.exports

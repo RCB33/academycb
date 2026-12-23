@@ -11,7 +11,7 @@ export const WORKER_ACCESS_ROLES: Array<{
     label: string
     description: string
 }> = [
-    { value: 'section_manager', label: 'Responsable de secciones', description: 'Solo las secciones marcadas. Gestión deportiva sin finanzas ni configuración general.' },
+    { value: 'section_manager', label: 'Responsable de secciones', description: 'Secciones marcadas y Muro Academy. Puede ver la comunidad, publicar fotos y borrar solo sus publicaciones. Sin finanzas ni configuración general.' },
     { value: 'admin', label: 'Administrador total', description: 'Acceso completo a gestión, finanzas, ajustes, usuarios y permisos. Asignar solo a personal de máxima confianza.' },
     { value: 'coach', label: 'Entrenador', description: 'Acceso deportivo compartido: todos los jugadores, sesiones, asistencia y evaluaciones. Sin finanzas.' },
     { value: 'staff', label: 'Coordinación', description: 'Gestiona el calendario general y la operativa diaria.' },

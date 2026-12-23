@@ -4,7 +4,7 @@ import { wallPhotoPaths } from '@/lib/wall-photos'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import sharp from 'sharp'
-import { requireWorkerAccess } from '@/lib/worker-access'
+import { requireTeamWallAccess } from '@/lib/worker-access'
 
 const submission = z.object({
   id: z.string().uuid(),
@@ -14,13 +14,13 @@ const submission = z.object({
 })
 
 function refreshWall() {
-  revalidatePath('/equipo/campus/muro')
+  revalidatePath('/equipo/muro')
   revalidatePath('/portal/muro')
   revalidatePath('/admin/muro')
 }
 
 export async function publishCampusPhoto(form: FormData) {
-  const { supabase, user } = await requireWorkerAccess('campus')
+  const { supabase, user } = await requireTeamWallAccess()
   const parsed = submission.safeParse(Object.fromEntries(form))
   if (!parsed.success) return { error: 'Revisa el título y confirma las autorizaciones de imagen.' }
   const { id, title, description } = parsed.data
@@ -70,14 +70,15 @@ export async function publishCampusPhoto(form: FormData) {
 }
 
 export async function removeCampusPhoto(id: string) {
-  const { supabase, user } = await requireWorkerAccess('campus')
+  const { supabase, user } = await requireTeamWallAccess()
   if (!z.string().uuid().safeParse(id).success) return { error: 'Publicación no válida.' }
   const path = `${user.id}/campus/${id}.webp`
   const { data, error } = await supabase.from('community_posts').delete()
     .eq('id', id).eq('author_user_id', user.id).is('child_id', null).eq('media_path', path)
+    .eq('status', 'published').eq('visibility', 'community')
     .select('id,photo_count').maybeSingle()
   if (error) return { error: 'No se pudo eliminar la foto. Vuelve a intentarlo.' }
-  if (!data) return { error: 'Solo puedes eliminar tus propias fotos de Campus que siguen publicadas.' }
+  if (!data) return { error: 'Solo puedes eliminar tus propias publicaciones del muro.' }
   const { error: storageError } = await supabase.storage.from('community-wall').remove(wallPhotoPaths(path, data.photo_count))
   refreshWall()
   return { success: true, warning: storageError ? 'Foto retirada del muro. Queda pendiente borrar el archivo privado.' : undefined }

@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { requireAdmin, requireUser } from '@/lib/auth'
-import { requireWorkerAccess } from '@/lib/worker-access'
+import { requireTeamWallAccess } from '@/lib/worker-access'
 import { maxWallPhotos, wallPhotoPaths } from '@/lib/wall-photos'
 
 const base = z.object({ id: z.string().uuid(), body: z.string().trim().min(2).max(1500) })
@@ -21,7 +21,7 @@ export async function publishWallAlbum(form: FormData) {
     return { success: false, error: 'Revisa el texto y las fotos de la publicación.' }
   }
   const input = parsed.data
-  const { supabase, user } = input.source === 'campus' ? await requireWorkerAccess('campus')
+  const { supabase, user } = input.source === 'campus' ? await requireTeamWallAccess()
     : input.source === 'admin' ? await requireAdmin() : await requireUser()
   const cover = `${user.id}/${input.source === 'campus' ? 'campus/' : ''}${input.id}.webp`
   const paths = wallPhotoPaths(cover, files.length)
@@ -83,6 +83,6 @@ export async function publishWallAlbum(form: FormData) {
   }
   revalidatePath('/portal/muro')
   revalidatePath('/admin/muro')
-  revalidatePath('/equipo/campus/muro')
+  revalidatePath('/equipo/muro')
   return { success: true }
 }
