@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ImagePlus, X } from 'lucide-react'
 import { useT } from '@/lib/i18n/client'
-import { isVideo, videoExtension } from '@/lib/wall-video'
+import { isVideo, videoExtension, maxWallVideoInputBytes } from '@/lib/wall-video'
 import { maxWallPhotos } from '@/lib/wall-photos'
 
 export type WallSelection = { id: string; files: File[] }
@@ -24,8 +24,8 @@ function Thumbnail({ file }: { file: File }) {
 
 const fileKey = (file: File) => [file.name, file.size, file.lastModified].join(':')
 
-export function WallPhotoPicker({ files, onChange, allowVideo = false, disabled = false }: {
-  files: File[]; onChange: (selection: WallSelection) => void; allowVideo?: boolean; disabled?: boolean
+export function WallPhotoPicker({ files, onChange, allowVideo = false, disabled = false, progress }: {
+  files: File[]; onChange: (selection: WallSelection) => void; allowVideo?: boolean; disabled?: boolean; progress?: number | null
 }) {
   const t = useT()
   const [error, setError] = useState('')
@@ -34,9 +34,12 @@ export function WallPhotoPicker({ files, onChange, allowVideo = false, disabled 
     if (next.length > maxWallPhotos) return setError(t('Puedes añadir hasta 10 fotos.'))
     if (next.some(isVideo) && (!allowVideo || next.length > 1)) return setError(t('Elige hasta 10 fotos o un solo vídeo.'))
     if (next.some(file => isVideo(file) && !videoExtension(file))) return setError(t('Selecciona un vídeo MP4, MOV o WebM.'))
-    if (next.some(file => !file.size || file.size > 20 * 1024 * 1024 ||
-        !/^(image\/(jpeg|webp|png|heic|heif)|video\/(mp4|webm|quicktime))$/.test(file.type) && !/\.(jpe?g|png|webp|heic|heif|mov|mp4|webm)$/i.test(file.name))) {
-      return setError(t('Selecciona una imagen o vídeo válido de hasta 20 MB.'))
+    if (next.some(file => isVideo(file) && (!file.size || file.size > maxWallVideoInputBytes))) {
+      return setError(t('Selecciona un vídeo MP4, MOV o WebM de hasta 300 MB.'))
+    }
+    if (next.some(file => !isVideo(file) && (!file.size || file.size > 20 * 1024 * 1024 ||
+        !/^(image\/(jpeg|webp|png|heic|heif))$/.test(file.type) && !/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)))) {
+      return setError(t('Selecciona una imagen válida de hasta 20 MB.'))
     }
     onChange({ id: crypto.randomUUID(), files: next })
   }
@@ -56,7 +59,12 @@ export function WallPhotoPicker({ files, onChange, allowVideo = false, disabled 
           if (selected.length) update([...new Map([...files, ...selected].map(file => [fileKey(file), file])).values()])
         }} />
     </label>}
-    <p className="text-xs text-slate-600">{t(allowVideo ? 'Hasta 10 fotos o un vídeo de hasta 20 MB.' : 'Hasta 10 fotos por publicación.')}</p>
+    <p className="text-xs text-slate-600">{t(allowVideo ? 'Hasta 10 fotos o un vídeo de hasta 300 MB. Los vídeos de más de 20 MB se comprimen en tu dispositivo.' : 'Hasta 10 fotos por publicación.')}</p>
+    {progress != null && <div role="status" className="space-y-1 text-sm font-semibold text-navy">
+      <p>{t('Comprimiendo vídeo…')} {progress} %</p>
+      <progress aria-label={t('Comprimiendo vídeo…')} value={progress} max={100} className="w-full accent-gold" />
+      <p>{t('Mantén esta pantalla abierta hasta que termine la publicación.')}</p>
+    </div>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {!!files.length && <ol className={files.length > 1 ? 'grid grid-cols-2 gap-3 sm:grid-cols-3' : 'mx-auto max-w-sm'}>
       {files.map((file, index) => <li key={fileKey(file)} className="min-w-0">

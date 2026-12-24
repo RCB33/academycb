@@ -59,6 +59,7 @@ function load(path) {
 mocks['@/lib/wall-video'] = load('lib/wall-video')
 mocks['@/app/actions/wall-video'] = load('app/actions/wall-video')
 const { publishWallVideo } = mocks['@/app/actions/wall-video']
+mocks['./prepare-wall-video'] = load('components/portal/prepare-wall-video')
 const { uploadWallVideo } = load('components/portal/upload-wall-video')
 async function run() {
   const form = new FormData()
@@ -98,6 +99,27 @@ async function run() {
     assert.equal((await uploadWallVideo(form,{id,files:bad})).success,false)
     assert.equal(objects.size,0)
   }
+  // No giant allocations. The browser test exercises the actual encoder.
+  const source = size => ({size, type:'video/quicktime', name:'original.mov'})
+  const max = 300 * 1024 * 1024
+  let conversions = 0
+  mocks['./compress-wall-video'] = {compressWallVideo: async (file, progress) => {
+    conversions++
+    assert.ok(file.size > 20 * 1024 * 1024 && file.size <= max)
+    progress(50)
+    return files.mp4
+  }}
+  assert.equal((await uploadWallVideo(form,{id,files:[source(max+1)]})).success,false)
+  assert.equal(conversions,0)
+  const small = source(20 * 1024 * 1024)
+  assert.equal(await mocks['./prepare-wall-video'].prepareWallVideo(small),small)
+  const events = []
+  assert.ok((await uploadWallVideo(form,{id,files:[source(max)]},n=>events.push(n))).success)
+  assert.equal(conversions,1)
+  assert.deepEqual(events,[0,50,null])
+  assert.equal(posts.get(id).media_path,uid+'/'+id+'.mp4')
+  assert.equal(objects.get(uid+'/'+id+'.mp4').size,files.mp4.size)
+  objects.clear(); posts.clear()
   reject = true
   assert.equal((await uploadWallVideo(form,{id,files:[files.mp4]})).success,false)
   assert.equal(objects.size,0)

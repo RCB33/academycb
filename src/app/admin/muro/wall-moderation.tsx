@@ -17,6 +17,7 @@ import { toast } from 'sonner'
 
 export function WallModeration({ initialPosts, engagement }: { initialPosts: any[]; engagement: {post_id:string;likes:number;liked:boolean;comments:number}[] }) {
     const router = useRouter()
+    const [progress, setProgress] = useState<number | null>(null)
     const [selection, setSelection] = useState<WallSelection>({ id: '', files: [] })
     const video = selection.files.length === 1 && isVideo(selection.files[0])
     const [authorized, setAuthorized] = useState(false)
@@ -45,7 +46,7 @@ export function WallModeration({ initialPosts, engagement }: { initialPosts: any
                     data.set('source', 'admin')
                     if (video && authorized) data.set('authorized', 'yes')
                     if (!video && selection.files.length) await appendWallPhotos(data, selection)
-                    const result = video ? await uploadWallVideo(data, selection) : selection.files.length > 1 ? await publishWallAlbum(data) : await createAcademyWallPost(data)
+                    const result = video ? await uploadWallVideo(data, selection, setProgress) : selection.files.length > 1 ? await publishWallAlbum(data) : await createAcademyWallPost(data)
                     if (!result.success) { toast.error(result.error || 'No se pudo publicar'); return }
                     form.reset()
                     setAuthorized(false)
@@ -57,7 +58,7 @@ export function WallModeration({ initialPosts, engagement }: { initialPosts: any
             })
         }}>
             <Textarea required name="body" aria-label="Mensaje para las familias" minLength={2} maxLength={1500} disabled={pending} placeholder="Comparte una novedad, felicitación o aviso para las familias…" />
-            <div className="mt-4"><WallPhotoPicker allowVideo files={selection.files} onChange={next => { setAuthorized(false); setSelection(next) }} disabled={pending}/></div>
+            <div className="mt-4"><WallPhotoPicker progress={progress} allowVideo files={selection.files} onChange={next => { setAuthorized(false); setSelection(next) }} disabled={pending}/></div>
             {video ? <label className="mt-3 flex items-start gap-3 text-sm">
                 <input type="checkbox" className="mt-0.5 size-5 shrink-0" required disabled={pending} checked={authorized} onChange={event => setAuthorized(event.target.checked)} />
                 He comprobado que todas las personas que aparecen tienen autorización para compartir su imagen y voz en el Muro Academy.

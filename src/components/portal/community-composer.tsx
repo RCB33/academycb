@@ -1,4 +1,6 @@
 'use client'
+import { prepareWallVideo } from './prepare-wall-video'
+import { isVideo } from '@/lib/wall-video'
 import { useT } from '@/lib/i18n/client'
 
 
@@ -43,6 +45,7 @@ export function CommunityComposer({ viewOnly = false, players, guardianId }: { v
     const formRef = useRef<HTMLFormElement>(null)
     const [pending, startTransition] = useTransition()
     const [selectedChildId, setSelectedChildId] = useState('')
+    const [progress, setProgress] = useState<number | null>(null)
     const [selection, setSelection] = useState<WallSelection>({ id: '', files: [] })
     const selectedFile = selection.files[0]
     const [message, setMessage] = useState<string | null>(null)
@@ -56,7 +59,7 @@ export function CommunityComposer({ viewOnly = false, players, guardianId }: { v
 
     async function uploadSelectedMedia() {
         if (!selectedFile) return null
-        let file = selectedFile
+        let file = isVideo(selectedFile) ? await prepareWallVideo(selectedFile, setProgress) : selectedFile
         if (!getMediaDetails(file)) {
             const converted = new FormData()
             await appendWallPhotos(converted, selection)
@@ -144,7 +147,7 @@ export function CommunityComposer({ viewOnly = false, players, guardianId }: { v
             <input type="hidden" name="child_id" value={selectedChildId} />
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 shadow-inner">
                 <Textarea name="body" required minLength={2} maxLength={1500} className="min-h-24 resize-none border-0 bg-transparent px-2 py-1 text-base shadow-none focus-visible:ring-0" placeholder={translate("¿Qué logro quieres celebrar hoy? Por ejemplo: gran torneo, primera convocatoria, esfuerzo en los entrenos…")} />
-                <WallPhotoPicker files={selection.files} allowVideo disabled={viewOnly || isBusy}
+                <WallPhotoPicker progress={progress} files={selection.files} allowVideo disabled={viewOnly || isBusy}
                     onChange={next => { setSelection(next); setMessage(null); setIsError(false) }} />
             </div>
 
@@ -169,7 +172,7 @@ export function CommunityComposer({ viewOnly = false, players, guardianId }: { v
 
             <div className="flex gap-2 rounded-xl border border-gold/25 bg-gold/5 p-3 text-xs leading-relaxed text-slate-600"><ShieldCheck className="h-4 w-4 shrink-0 text-gold" /><p>{translate("Academy puede retirar publicaciones para cuidar la comunidad. Las fotos y vídeos solo se permiten con la autorización interna activa.")}</p></div>
             {translate(message && <p className={`rounded-xl px-3 py-2 text-sm font-medium ${isError ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'}`} role="status">{translate(message)}</p>)}
-            <Button disabled={viewOnly || isBusy} className="h-12 w-full rounded-xl bg-gold font-black text-navy shadow-lg shadow-gold/25 hover:bg-gold-light">{translate(isBusy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{translate(uploading ? 'Subiendo archivo…' : 'Publicando…')}</> : <><Send className="mr-2 h-4 w-4" />{translate("Compartir en el muro")}</>)}</Button>
+            <Button disabled={viewOnly || isBusy} className="h-12 w-full rounded-xl bg-gold font-black text-navy shadow-lg shadow-gold/25 hover:bg-gold-light">{translate(isBusy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{translate(progress != null ? 'Comprimiendo vídeo…' : uploading ? 'Subiendo archivo…' : 'Publicando…')}</> : <><Send className="mr-2 h-4 w-4" />{translate("Compartir en el muro")}</>)}</Button>
         </div>
     </form>
 }

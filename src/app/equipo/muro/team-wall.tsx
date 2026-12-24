@@ -16,6 +16,7 @@ export function TeamWall({ posts, page }: { posts: Post[]; page: number }) {
   const router = useRouter()
   const composer = useRef<HTMLDetailsElement>(null)
   const lock = useRef(false)
+  const [progress, setProgress] = useState<number | null>(null)
   const [selection, setSelection] = useState<WallSelection>({ id: '', files: [] })
   const count = selection.files.length
   const video = count === 1 && isVideo(selection.files[0])
@@ -39,7 +40,7 @@ export function TeamWall({ posts, page }: { posts: Post[]; page: number }) {
         await appendWallPhotos(fields, selection)
         setMessage('Publicando en el Muro Academy…')
       }
-      const result = video ? await uploadWallVideo(fields, selection) : count > 1 ? await publishWallAlbum(fields) : await publishCampusPhoto(fields)
+      const result = video ? await uploadWallVideo(fields, selection, setProgress) : count > 1 ? await publishWallAlbum(fields) : await publishCampusPhoto(fields)
       if (result.error) { setMessage(result.error); return }
       setSelection({ id: '', files: [] })
       form.reset()
@@ -86,7 +87,7 @@ export function TeamWall({ posts, page }: { posts: Post[]; page: number }) {
         <label className="block font-semibold">Descripción (opcional)
           <textarea maxLength={1350} rows={2} name="description" className="mt-1 w-full rounded-xl border p-3" />
         </label>
-        <WallPhotoPicker allowVideo files={selection.files} disabled={busy}
+        <WallPhotoPicker progress={progress} allowVideo files={selection.files} disabled={busy}
           onChange={next => { setSelection(next); setAuthorized(false); setMessage('') }} />
         <label className="flex items-start gap-3 text-sm"><input type="checkbox" required checked={authorized}
           onChange={event => setAuthorized(event.target.checked)} className="mt-0.5 size-5 shrink-0" />
@@ -97,7 +98,7 @@ export function TeamWall({ posts, page }: { posts: Post[]; page: number }) {
       </fieldset>
       </form>
     </details>
-    <p role="status" className="font-semibold text-navy empty:hidden">{message}</p>
+    <p role="status" className="font-semibold text-navy empty:hidden">{progress == null ? message : ''}</p>
     {!posts.length && <p>Todavía no hay publicaciones en esta página.</p>}
     {posts.map(post => <article key={post.id} className="overflow-hidden rounded-2xl border bg-white shadow-sm">
       <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
