@@ -23,7 +23,14 @@ export function invalidFormFields(form: HTMLFormElement): InvalidField[] {
     return Array.from(form.elements).flatMap(element => {
         if (!('willValidate' in element) || !('validity' in element)) return []
         const field = element as InvalidField['field']
-        if (!field.willValidate || field.validity.valid) return []
+        if (!field.willValidate) return []
+        // Point to one checkbox per missing group without requiring that specific option.
+        const choiceError = field.dataset?.choiceError
+        if (choiceError) {
+            const label = field.closest('[data-player]')?.getAttribute('data-player') || ''
+            return [{ field, label, message: choiceError }]
+        }
+        if (field.validity.valid) return []
         let label = field.getAttribute('aria-label') || ''
         if (!label && field.labels?.[0]) {
             const copy = field.labels[0].cloneNode(true) as HTMLElement

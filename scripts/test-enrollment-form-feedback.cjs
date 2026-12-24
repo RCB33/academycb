@@ -34,6 +34,14 @@ function field(label,valid=false,player='Jugador 1') {return{willValidate:true,v
   assert.equal(validator.invalidFormFields({elements:[element]})[0].message,expected)
   for(const lang of ['ca','en']) assert.ok(JSON.parse(fs.readFileSync('src/lib/i18n/'+lang+'.json','utf8'))[expected])
  }
+ for (const message of ['Selecciona al menos una actividad.', 'Selecciona al menos una semana de Campus.', 'Selecciona al menos un torneo.']) {
+  const box={...field('First',true,'Jugador 2'),type:'checkbox',dataset:{choiceError:message}}
+  const form={elements:[field('Other player',true),box,field('Option B',true)]}
+  assert.deepEqual(validator.invalidFormFields(form),[{field:box,label:'Jugador 2',message}])
+  for(const lang of ['ca','en']) assert.ok(JSON.parse(fs.readFileSync('src/lib/i18n/'+lang+'.json','utf8'))[message])
+  box.willValidate=false;assert.deepEqual(validator.invalidFormFields(form),[])
+  box.willValidate=true;delete box.dataset.choiceError;assert.deepEqual(validator.invalidFormFields(form),[])
+ }
  const birth=field('Día de nacimiento'),date=field('Fecha de incorporación'),hidden=field('hidden');hidden.willValidate=false
  const form={elements:[birth,date,hidden],fd:new realFormData()};form.fd.set('child_name','Fixture')
  const fields=validator.invalidFormFields(form);assert.equal(fields.length,2);assert.equal(fields[0].label,'Jugador 1 · Día de nacimiento')
