@@ -103,6 +103,21 @@ function EnrollmentFields({
             if (!requestId) setRequestId(id)
             const data = combinedFormData(new FormData(form), players, id)
             if (!await draft.ready()) return
+            // A parent may already have verified in another tab. Only intercept a
+            // confirmed missing session. The server still validates every submission.
+            const verify = form.querySelector<HTMLAnchorElement>('a[data-verify-email]')
+            if (verify) {
+                const session = await fetch('/api/enrollment/session', { cache: 'no-store' })
+                    .then(r => r.ok ? r.json() : null).catch(() => null)
+                if (session?.verified === false) {
+                    setInvalidFields([{
+                        field: verify,
+                        label: translate('Email'),
+                        message: 'Para combinar actividades o solicitar torneos, verifica tu correo en este mismo navegador.',
+                    }])
+                    return
+                }
+            }
             const response = await fetch('/api/enrollment/combined', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -205,7 +220,7 @@ function VerifyEmail() {
     }
     return <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
         <p>{t('Para combinar actividades o solicitar torneos, verifica tu correo en este mismo navegador.')}</p>
-        <a href="/inscripcion?access=1" target="_blank" rel="noopener noreferrer" className="inline-block font-bold underline">{t('Entrar o verificar correo en otra pestaña')}</a>
+        <a data-verify-email href="/inscripcion?access=1" target="_blank" rel="noopener noreferrer" className="inline-block font-bold underline">{t('Entrar o verificar correo en otra pestaña')}</a>
         <button type="button" className="block rounded-lg border bg-white p-3 font-bold" disabled={checking || refreshing} onClick={check}>
             {checking || refreshing ? t('Comprobando…') : t('Ya he verificado mi correo')}
         </button>

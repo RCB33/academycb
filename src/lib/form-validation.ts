@@ -1,8 +1,9 @@
-export type InvalidField = { field: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement; label: string; message: string }
+type FormControl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+export type InvalidField = { field: FormControl | HTMLAnchorElement; label: string; message: string }
 
 // Browser validationMessage uses the device language and can echo the typed email.
 // Keep native validity and translate these messages with the form's locale.
-function validationHint(field: InvalidField['field']) {
+function validationHint(field: FormControl) {
     const v = field.validity
     if (v.customError) return field.validationMessage
     if (v.valueMissing) {
@@ -22,7 +23,7 @@ function validationHint(field: InvalidField['field']) {
 export function invalidFormFields(form: HTMLFormElement): InvalidField[] {
     return Array.from(form.elements).flatMap(element => {
         if (!('willValidate' in element) || !('validity' in element)) return []
-        const field = element as InvalidField['field']
+        const field = element as FormControl
         if (!field.willValidate) return []
         // Point to one checkbox per missing group without requiring that specific option.
         const choiceError = field.dataset?.choiceError
@@ -30,7 +31,10 @@ export function invalidFormFields(form: HTMLFormElement): InvalidField[] {
             const label = field.closest('[data-player]')?.getAttribute('data-player') || ''
             return [{ field, label, message: choiceError }]
         }
-        if (field.validity.valid) return []
+        // Match enrollmentSchema.phone, including formatted international numbers.
+        const badPhone = field.type === 'tel' && field.name === 'phone' && field.value !== '' &&
+            !/^\+?[0-9\s()-]{9,20}$/.test(field.value.trim())
+        if (!badPhone && field.validity.valid) return []
         let label = field.getAttribute('aria-label') || ''
         if (!label && field.labels?.[0]) {
             const copy = field.labels[0].cloneNode(true) as HTMLElement
@@ -39,7 +43,7 @@ export function invalidFormFields(form: HTMLFormElement): InvalidField[] {
         }
         const player = field.closest('[data-player]')?.getAttribute('data-player')
         if (player) label = `${player} · ${label}`
-        return [{ field, label: label || field.name || 'Campo obligatorio', message: validationHint(field) }]
+        return [{ field, label: label || field.name || 'Campo obligatorio', message: badPhone ? 'Indica un teléfono válido.' : validationHint(field) }]
     })
 }
 

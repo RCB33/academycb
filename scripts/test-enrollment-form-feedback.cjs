@@ -43,7 +43,7 @@ function field(label,valid=false,player='Jugador 1') {return{willValidate:true,v
   box.willValidate=true;delete box.dataset.choiceError;assert.deepEqual(validator.invalidFormFields(form),[])
  }
  const birth=field('Día de nacimiento'),date=field('Fecha de incorporación'),hidden=field('hidden');hidden.willValidate=false
- const form={elements:[birth,date,hidden],fd:new realFormData()};form.fd.set('child_name','Fixture')
+ const form={elements:[birth,date,hidden],fd:new realFormData(),querySelector:()=>null};form.fd.set('child_name','Fixture')
  const fields=validator.invalidFormFields(form);assert.equal(fields.length,2);assert.equal(fields[0].label,'Jugador 1 · Día de nacimiento')
  validator.focusInvalidField(birth);assert.equal(birth.focused.preventScroll,true);assert.equal(birth.scrolled.block,'center')
  global.FormData=function(f){if(f.fail)throw Error('Serialization failed');return f.fd}
@@ -52,8 +52,24 @@ function field(label,valid=false,player='Jugador 1') {return{willValidate:true,v
  assert.equal(find(tree,n=>n.type==='form').props.noValidate,true,'Always reach visible validation before network')
  await submit({preventDefault(){},currentTarget:form});tree=render();assert.equal(posts.length,0);assert(find(tree,n=>n.props?.role==='alert'),'Persistent summary is rendered')
  birth.validity.valid=true;date.validity.valid=true
+ const phone={...field('Teléfono',true,''),type:'tel',name:'phone',value:'123'}
+ form.elements.push(phone)
+ await submit({preventDefault(){},currentTarget:form})
+ assert.equal(posts.length,0)
+ assert.equal(validator.invalidFormFields(form)[0].message,'Indica un teléfono válido.')
+ phone.value=' +34 600 000 000 '
+ assert.equal(validator.invalidFormFields(form).length,0)
+ const verify=field('Email',true),originalFetch=global.fetch
+ form.querySelector=s=>s==='a[data-verify-email]'?verify:null
+ let verified=false
+ global.fetch=async(url,options)=>url==='/api/enrollment/session'?{ok:true,json:async()=>({verified})}:originalFetch(url,options)
+ await submit({preventDefault(){},currentTarget:form})
+ const hint=find(render(),n=>n.props?.className==='text-left underline underline-offset-2')
+ assert(hint);hint.props.onClick()
+ assert(verify.focused.preventScroll);assert.equal(posts.length,0);assert.equal(clears,0)
+ verified=true // another tab verified after the first submit
  let resolve;response=new Promise(r=>resolve=r);submit=find(tree,n=>n.type==='form').props.onSubmit
- const first=submit({preventDefault(){},currentTarget:form});const second=submit({preventDefault(){},currentTarget:form});await Promise.resolve();assert.equal(posts.length,1,'Double tap is locked before rerender')
+ const first=submit({preventDefault(){},currentTarget:form});const second=submit({preventDefault(){},currentTarget:form});await new Promise(setImmediate);assert.equal(posts.length,1,'Double tap is locked before rerender')
  resolve({json:async()=>({success:false,error:'Revisa el grupo.'})});await Promise.all([first,second]);tree=render();assert.equal(clears,0);assert(find(tree,n=>n.props?.role==='alert'&&n.props.children==='Revisa el grupo.'))
  form.fail=true;await find(tree,n=>n.type==='form').props.onSubmit({preventDefault(){},currentTarget:form});tree=render();assert.equal(find(tree,n=>n.props?.type==='submit').props.disabled,false,'Preparation failure releases button');assert.equal(posts.length,1)
  form.fail=false;response=Promise.resolve({json:async()=>({success:true,message:'Solicitud de prueba recibida'})});await find(tree,n=>n.type==='form').props.onSubmit({preventDefault(){},currentTarget:form});tree=render();assert.equal(clears,1);assert(!find(tree,n=>n.type==='form'));assert(find(tree,n=>n.props?.role==='status'))
