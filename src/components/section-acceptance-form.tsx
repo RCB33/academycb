@@ -7,7 +7,7 @@ import type { ContactContext } from '@/lib/section-contact-types'
 import { acceptSectionRegistration, getSectionContacts } from '@/app/actions/section-acceptance'
 
 const field='mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm'
-export function SectionAcceptanceForm({id,review,tournaments=[]}:{id:string;review:SectionAcceptance;tournaments?:{id:string;name:string}[]}) {
+export function SectionAcceptanceForm({id,review,tournaments=[],onAccepted}:{onAccepted?:(message:string)=>void;id:string;review:SectionAcceptance;tournaments?:{id:string;name:string}[]}) {
  const router=useRouter()
  const [amount,setAmount]=useState(review.amount===null?'':String(review.amount)),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[done,setDone]=useState(false)
  const [context,setContext]=useState<ContactContext>()
@@ -33,7 +33,13 @@ export function SectionAcceptanceForm({id,review,tournaments=[]}:{id:string;revi
     ...(review.kind==='event'?{deadline:String(fd.get('deadline')),selections:fd.getAll('selection').map(String)}:{}),
     ...(review.kind==='campus'?{campus_id:String(fd.get('campus_id')),week_revision:review.weekRevision}:{}),
     ...(review.kind==='travel'?{version:review.version,plan:review.plan,total_cents:Math.round((review.amount||0)*100)}:{})})
-   setMessage(result.error||result.message||'Plaza aceptada.');if(result.success){setDone(true);setContext(undefined);router.refresh()}
+   const feedback=result.error||result.message||'Plaza aceptada.'
+   if(result.success){
+    setDone(true);setContext(undefined)
+    if(onAccepted)onAccepted(feedback)
+    else setMessage(feedback)
+    router.refresh()
+   }else setMessage(feedback)
   }catch{setMessage('No se pudo completar. Recarga para comprobar el estado antes de reintentar.')}finally{setBusy(false)}
  }}><fieldset disabled={busy} className="space-y-3"><p className="text-sm">{review.breakdown}</p>{context?<SectionContactFields context={context}/>:feedback}
  {review.kind==='event'&&<><fieldset className="space-y-2"><legend className="font-semibold">Torneos que aceptas</legend>{tournaments.map(t=><label key={t.id} className="flex gap-2 text-sm"><input type="checkbox" name="selection" value={t.id} defaultChecked/>{t.name}</label>)}</fieldset><p className="text-xs">Si cambias la selección, revisa también el importe final y explica el ajuste.</p><label className="block text-sm font-bold">Fecha límite de transferencia<input type="date" name="deadline" required className={field}/></label></>}
