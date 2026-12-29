@@ -12,6 +12,7 @@ export const academyRequestReviewSchema = z.object({
     paid_months: z.array(z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), paid_date: calendarDate })).max(12),
     history_reviewed: z.boolean(),
     equipment_reviewed: z.boolean().optional(),
+    january_2027_full_fee: z.boolean().optional(),
   }).optional(),
   revision: z.string().regex(/^[a-f0-9]{32}$/),
 })

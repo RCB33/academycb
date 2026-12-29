@@ -23,3 +23,7 @@ context.request.academy_details.equipment={...context.request.academy_details.eq
 const ownsKit=render(checked);assert.match(ownsKit,/declara que ya la tiene/);assert.match(ownsKit,/<button[^>]*disabled=""[^>]*>Aceptar plaza/)
 assert.doesNotMatch(render({...checked,15:true}),/<button[^>]*disabled=""[^>]*>Aceptar plaza/)
 console.log('PASS review UI: prices/payment method, cash month/date, January start, no initial charge, explicit confirmation and disabled acceptance for incomplete review. SSR only.')
+// Original screenshot case: a pending request saved at 75% is recomputed at review time.
+context.request.academy_details.start_date='2027-01-08';context.request.academy_details.quote={plus:0,percent:75,first_month:56.25,first_total:151.25};context.request.academy_details.payment_choice='cash';context.request.academy_details.equipment={owns:false,price:65,name:'Equipación',size:'XS',foot_size:'28'};
+const jan=render();assert.match(jan,/100 %/);assert.match(jan,/170,00/);assert.doesNotMatch(jan,/151,25/);assert.match(jan,/8 de enero de 2027/);assert.match(jan,/1 de febrero de 2027/);assert.match(jan,/recuperación de festivos/);
+console.log('PASS fixture screenshot: existing unaccepted 75% quote → 100% / €170, date unchanged.')

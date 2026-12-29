@@ -31,3 +31,10 @@ const tournament={events:[{id:'231'},{id:'champions'},{id:'costa-brava'}],prices
 assert.deepEqual(offerTournamentQuote(['231','champions'],false,tournament),{tournaments:130,kit:60,total:190,reviewCompatibility:true})
 assert.equal(offerTournamentQuote(['champions'],false,tournament).kit,0);assert.throws(()=>offerTournamentQuote(['missing'],true,tournament))
 console.log('PASS: all proration boundaries, cents, final month, invalid dates/prices, live campus/tournament prices, duplicate weeks and unavailable selections; no network or financial writes.')
+// January 2027 holiday recovery: one seasonal exception, never repeat annually.
+for(let day=1;day<=31;day++){
+ const date=`2027-01-${String(day).padStart(2,'0')}`;assert.equal(firstMonthPercent(date),100)
+ const q=academyQuote(plan,date,false,65);assert.equal(q.first_month,75);assert.equal(q.first_total,170);assert.equal(q.remaining.length,4);assert.deepEqual(q.remaining[0],{month:'2027-02',amount:75,due_date:'2027-02-01'})
+}
+assert.equal(firstMonthPercent('2026-01-08'),75);assert.equal(firstMonthPercent('2028-01-31'),25);assert.equal(firstMonthPercent('2026-12-31'),25);assert.equal(firstMonthPercent('2027-02-08'),75);assert.equal(firstMonthPercent('2027-02-16'),50);assert.equal(firstMonthPercent('2027-02-23'),25)
+console.log('PASS January 2027: 31 days, €75 + €30 + €65 = €170; February and other years retain standard percentages.')

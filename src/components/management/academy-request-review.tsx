@@ -69,7 +69,7 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
     inFlight.current = true
     setBusy(true); setError(''); setReviewMessage('')
     try {
-      const result = await convertEnrollmentRequest(r.id, { startDate, chargeEnrollment, chargePlus, revision: context.revision, paymentReview:{monthly_price:Number(monthlyPrice),payment_choice:paymentChoice as 'cash'|'monthly_card',price_reason:priceReason,paid_months:paidMonths,history_reviewed:historyReviewed,equipment_reviewed:equipmentReviewed} })
+      const result = await convertEnrollmentRequest(r.id, { startDate, chargeEnrollment, chargePlus, revision: context.revision, paymentReview:{monthly_price:Number(monthlyPrice),payment_choice:paymentChoice as 'cash'|'monthly_card',price_reason:priceReason,paid_months:paidMonths,history_reviewed:historyReviewed,equipment_reviewed:equipmentReviewed,january_2027_full_fee: startDate.startsWith('2027-01-')} })
       if (!result.success) {
         if ('reviewStale' in result && result.reviewStale) await updateReview()
         else setError(result.error || 'No se pudo aceptar la plaza.')
@@ -181,7 +181,7 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
           {!reviewPending && paymentChoice === 'monthly_card' && (schedule?.dueNow ?? 0)>0 && <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm leading-relaxed text-amber-950"><strong>Se cobra al completar Stripe.</strong> Se incluyen solo los conceptos pendientes indicados. Los meses marcados como pagados en efectivo quedan fuera.</p>}
           {!reviewPending && paymentChoice === 'cash' && (schedule?.dueNow ?? 0)>0 && <p className="mt-4 whitespace-pre-line rounded-xl bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">{academyCashInstructions(schedule?.dueNow ?? quote.first_total, startDate)}</p>}
           <p className="mt-4 text-xs leading-relaxed text-slate-500">{schedule?.future.length ? `Después: ${euros(quote.monthly_price)}/mes desde ${dateLabel(schedule.future[0].due_date)} hasta el final de temporada (${dateLabel(quote.season_end)}).` : 'Último mes de la temporada: sin mensualidades posteriores.'}</p>
-          <p className="mt-3 text-xs leading-relaxed text-slate-500">Prorrateo: días 1–7: 100 % · 8–15: 75 % · 16–22: 50 % · 23–fin: 25 %.</p>
+          <p className="mt-3 text-xs leading-relaxed text-slate-500">Enero de 2027: cuota íntegra para todas las incorporaciones por recuperación de festivos. Resto de meses: días 1–7: 100 % · 8–15: 75 % · 16–22: 50 % · 23–fin: 25 %.</p>
         </>}
         {reviewPending && <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm"><strong>Revisión de pagos anteriores obligatoria</strong><p className="mt-2">{historyReviewMessage}</p><p className="mt-2">Completa los meses abonados y confirma la revisión en esta pantalla antes de aceptar. Así se registran esos pagos y se prepara la tarjeta solo para los importes pendientes.</p></div>}
         {reviewMessage && <p role="status" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">{reviewMessage}</p>}

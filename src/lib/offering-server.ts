@@ -26,7 +26,7 @@ export async function getAcademyOffer(includeUnpublished=false):Promise<AcademyO
     groups:(groups.data||[]).filter(g=>includeUnpublished||(g.status==='active'&&g.public_offer?.published===true)).map(g=>({...groupSchema.parse(g),id:g.id,updated_at:g.updated_at})).sort((a,b)=>a.public_offer.order-b.public_offer.order),
     plans:(plans.data||[]).filter(p=>includeUnpublished||p.is_active===true).map(p=>({...planSchema.parse({...p,description:p.description||''}),id:p.id,updated_at:p.updated_at})),
   }
-  return {...result,version:offeringVersion(result),recurring_available:process.env.STRIPE_RECURRING_PAYMENTS_ENABLED==='true'&&!!(await stripeCheckoutMode())}
+  return {...result,version:offeringVersion({...result,first_month_policy:'january-2027-full-fee'}),recurring_available:process.env.STRIPE_RECURRING_PAYMENTS_ENABLED==='true'&&!!(await stripeCheckoutMode())}
 }
 export async function getCampusOffers(includeUnpublished=false):Promise<CampusOffer[]> {
   const {data,error}=await createAdminClient().from('campuses').select(campusColumns).not('public_program','is',null).order('start_date')

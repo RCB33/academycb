@@ -7,6 +7,7 @@ import { finishManualAssignment } from '@/lib/enrollment-onboarding'
 
 const assignment = z.object({
     paymentMethod: z.enum(['cash','stripe']).default('cash'),
+    january2027FullFee: z.boolean().optional(),
     requestId: z.string().uuid(), childId: z.string().uuid(), planId: z.string().uuid(),
     planVersion: z.string().datetime({ offset: true }),
     startDate: z.string().date(),
@@ -21,6 +22,7 @@ export async function assignFamilyPlan(input: z.input<typeof assignment>) {
     try {
         const { supabase } = await requireAdmin()
         const data = assignment.parse(input)
+        if(data.startDate.startsWith('2027-01-') && data.january2027FullFee !== true) return { success:false, error:'La cuota de enero ha cambiado. Recarga y revisa los importes antes de asignar el plan.' }
         // Legacy receipts cannot safely be matched to new monthly obligations.
         // Do not infer a covered month from the payment date or alter Karen's records.
         const { data: legacy, error: legacyError } = await supabase.from('payments')
@@ -30,7 +32,8 @@ export async function assignFamilyPlan(input: z.input<typeof assignment>) {
         if (legacy?.some(p=>!p.concept_code || p.concept_code==='monthly')) {
             return { success:false, error:'Este alumno tiene pagos antiguos sin concepto o mes cubierto. Karen debe revisar a qué meses corresponden antes de generar el plan. No se ha modificado ningún pago.' }
         }
-        const { data:membershipId,error } = await supabase.rpc('assign_family_plan_v3', {
+        const { data:membershipId,error } = await supabase.rpc('assign_family_plan_v4', {
+            p_january_2027_full_fee: data.january2027FullFee ?? false,
             p_payment_method: data.paymentMethod, p_request_id: data.requestId, p_child_id: data.childId, p_plan_id: data.planId,
             p_plan_version: data.planVersion, p_start: data.startDate,
             p_due_day: data.dueDay, p_discount: data.discount, p_promotion: data.promotion,

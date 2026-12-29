@@ -56,6 +56,8 @@ export function academyEquipmentSelection(offer:AcademyEquipmentOffer|null|undef
 
 export function firstMonthPercent(startDate:string) {
   calendarDate.parse(startDate)
+  // January 2027 holiday sessions are recovered; this is a one-season exception.
+  if(startDate.startsWith('2027-01-')) return 100
   const day=Number(startDate.slice(8,10))
   return day<=7?100:day<=15?75:day<=22?50:25
 }
