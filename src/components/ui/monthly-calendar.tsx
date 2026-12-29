@@ -29,6 +29,7 @@ export interface CalendarEvent {
     is_all_day?: boolean
     color?: string
     location?: string
+    source_type?: string
     category_name?: string
     worker_name?: string
 }
@@ -43,6 +44,8 @@ export function MonthlyCalendar({ events, onDateClick, onEventClick }: MonthlyCa
     const translate = useT()
 
     const [currentMonth, setCurrentMonth] = useState(new Date())
+
+    const [selected, setSelected] = useState<CalendarEvent | null>(null)
 
     const renderHeader = () => {
         return (
@@ -120,22 +123,23 @@ export function MonthlyCalendar({ events, onDateClick, onEventClick }: MonthlyCa
                         </div>
                         <div className="flex-1 overflow-y-auto scrollbar-hide space-y-1 mt-1">
                             {translate(dayEvents.map((evt) => (
-                                <div
+                                <button type="button" aria-haspopup={onEventClick ? undefined : "dialog"}
                                     key={evt.id}
                                     onClick={(e) => {
                                         e.stopPropagation()
-                                        onEventClick?.(evt)
+                                        if (onEventClick) onEventClick(evt)
+                                        else setSelected(evt)
                                     }}
-                                    className="text-white text-[10px] md:text-xs rounded-md px-1.5 py-1 truncate cursor-pointer hover:brightness-90 transition-all border-l-2 border-white/20"
+                                    className="block w-full min-h-11 text-left text-white text-[10px] md:text-xs rounded-md px-1.5 py-1 truncate cursor-pointer hover:brightness-90 transition-all border-l-2 border-white/20"
                                     style={{ backgroundColor: evt.color || '#1e3a8a' }}
                                     title={translate(evt.title)}
                                 >
-                                    <div className="font-semibold truncate">{translate(evt.title)}</div>
-                                    <div className="flex justify-between mt-0.5 opacity-90 truncate">
+                                    <span className="block font-semibold truncate">{translate(evt.title)}</span>
+                                    <span className="flex justify-between mt-0.5 opacity-90 truncate">
                                         <span className="shrink-0">{translate(evt.is_all_day ? 'Todo el día' : new Date(evt.start_date).toLocaleTimeString(translate.locale, { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }))}</span>
                                         {translate(evt.category_name && <span className="font-mono bg-black/20 px-1 rounded truncate ml-1">{translate(evt.category_name)}</span>)}
-                                    </div>
-                                </div>
+                                    </span>
+                                </button>
                             )))}
                         </div>
                     </div>
@@ -157,6 +161,35 @@ export function MonthlyCalendar({ events, onDateClick, onEventClick }: MonthlyCa
             {translate(renderHeader())}
             {translate(renderDays())}
             {translate(renderCells())}
+            {selected && <CalendarDetails event={selected} onClose={() => setSelected(null)} />}
         </div>
+    )
+}
+
+function CalendarDetails({ event, onClose }: { event: CalendarEvent; onClose: () => void }) {
+    const t = useT()
+    const zone = { timeZone: 'Europe/Madrid' }
+    const start = parseISO(event.start_date)
+    // All-day events end at midnight following their last day.
+    const end = new Date(parseISO(event.end_date).getTime() - (event.is_all_day ? 1 : 0))
+    const date = (d: Date) => d.toLocaleDateString(t.locale, { ...zone, dateStyle: 'long' })
+    const time = (d: Date) => d.toLocaleTimeString(t.locale, { ...zone, hour: '2-digit', minute: '2-digit' })
+
+    return (
+        <dialog ref={node => { if (node && !node.open) node.showModal() }} onClose={onClose}
+            aria-labelledby="calendar-event-title"
+            className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl bg-white p-6 text-navy shadow-lg backdrop:bg-navy/60">
+            <h2 id="calendar-event-title" className="break-words text-xl font-bold">{t(event.title)}</h2>
+            <p className="mt-4 font-semibold">{date(start)}{date(start) !== date(end) && <> – {date(end)}</>}</p>
+            <p>{event.is_all_day ? t('Todo el día') : time(start) + ' – ' + time(end)}</p>
+            {event.category_name && <p className="mt-3 break-words">{event.category_name}</p>}
+            {event.location && <p className="break-words">{event.location}</p>}
+            {event.source_type === 'campus' && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm">
+                {t('Estas fechas corresponden al campus completo. Tu inscripción indica las semanas elegidas.')}
+            </p>}
+            <form method="dialog" className="mt-5">
+                <Button type="submit" className="min-h-11 w-full">{t('Cerrar')}</Button>
+            </form>
+        </dialog>
     )
 }

@@ -20,25 +20,25 @@ export default async function FamilyCalendarPage() {
     }
 
     // 1. Get the profile of the guardian
-    const { data: guardian } = await supabase
+    const { data: guardian, error: guardianError } = await supabase
         .from('guardians')
         .select('id')
         .eq('user_id', user.id)
-        .single()
+        .maybeSingle()
 
     // 2. Find children linked to this guardian
-    const { data: childrenLinks } = await supabase
+    const { data: childrenLinks, error: linkError } = guardian ? await supabase
         .from('child_guardians')
         .select('child_id')
-        .eq('guardian_id', guardian?.id)
+        .eq('guardian_id', guardian.id) : { data: [], error: null }
 
     const childIds = childrenLinks?.map(link => link.child_id) || []
 
     // 3. RLS returns only family-visible events related to the guardian's
     // children (team, campus, tournament or general family event).
     let events: CalendarEvent[] = []
-    let calendarFailed = false
-    if (childIds.length > 0) {
+    let calendarFailed = Boolean(guardianError || linkError)
+    if (!calendarFailed && childIds.length > 0) {
         const rangeStart = new Date()
         rangeStart.setMonth(rangeStart.getMonth() - 6)
         const rangeEnd = new Date()
@@ -60,6 +60,7 @@ export default async function FamilyCalendarPage() {
         events = (rawEvents || []).filter(event => !scope || familyViewEventVisible(event,scope)).map((event) => ({
             id: event.id,
             title: event.title,
+            source_type: event.source_type,
             start_date: event.start_date,
             end_date: event.end_date,
             is_all_day: event.is_all_day,
