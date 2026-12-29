@@ -4,8 +4,8 @@ import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { CalendarDays, Check, RefreshCw, ChevronLeft, Mail, ShieldCheck, UserRound } from 'lucide-react'
 import { convertEnrollmentRequest } from '@/app/actions/enrollment'
-import { refreshAcademyRequestReview } from '@/app/actions/academy-request-review'
-import { retainedAcademyReviewInput, reviewedAcademyQuote, reviewedPaymentSchedule, type AcademyRequestReviewContext } from '@/lib/academy-request-review'
+import { refreshAcademyRequestReview, saveAcademyReviewDraft } from '@/app/actions/academy-request-review'
+import { academyReviewInitial, academyReviewDraftSchema, retainedAcademyReviewInput, reviewedAcademyQuote, reviewedPaymentSchedule, type AcademyRequestReviewContext } from '@/lib/academy-request-review'
 import { pastIncorporation, historyReviewMessage } from '@/lib/enrollment-history'
 import { academyCashInstructions } from '@/lib/academy-cash-instructions'
 
@@ -18,17 +18,19 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
   const [closed, setClosed] = useState(false)
   const inFlight = useRef(false)
   const r = context.request, d = r.academy_details
-  const [startDate, setStartDate] = useState(d.start_date)
-  const [chargeEnrollment, setChargeEnrollment] = useState(!context.fee_exempt && d.plan.enrollment_fee > 0 && (d.admin_completion?.charge_enrollment ?? true))
-  const [chargePlus, setChargePlus] = useState(!context.plus_recorded && d.quote.plus === 50)
-  const [monthlyPrice, setMonthlyPrice] = useState(String(d.plan.price))
-  const [paymentChoice, setPaymentChoice] = useState(d.payment_choice === 'cash' ? 'cash' : 'monthly_card')
-  const [priceReason, setPriceReason] = useState('')
-  const [paidMonths, setPaidMonths] = useState<{month:string;paid_date:string}[]>([])
+  const initial=academyReviewInitial(initialContext)
+  const [startDate, setStartDate] = useState(initial.startDate)
+  const [chargeEnrollment, setChargeEnrollment] = useState(initial.chargeEnrollment)
+  const [chargePlus, setChargePlus] = useState(initial.chargePlus)
+  const [monthlyPrice, setMonthlyPrice] = useState(String(initial.monthlyPrice))
+  const [paymentChoice, setPaymentChoice] = useState(initial.paymentChoice)
+  const [priceReason, setPriceReason] = useState(initial.priceReason)
+  const [paidMonths, setPaidMonths] = useState<{month:string;paid_date:string}[]>(initial.paidMonths)
   const [historyReviewed, setHistoryReviewed] = useState(false)
   const today = new Date().toLocaleDateString('en-CA', {timeZone:'Europe/Madrid'})
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [accepted, setAccepted] = useState(false), [notice, setNotice] = useState('')
   const [equipmentReviewed,setEquipmentReviewed]=useState(false)
+  const [savingDraft,setSavingDraft]=useState(false)
   let quote: ReturnType<typeof reviewedAcademyQuote> | null = null
   try { quote = reviewedAcademyQuote(context, startDate, chargeEnrollment, chargePlus, Number(monthlyPrice)) } catch { /* Invalid or incomplete date: keep acceptance disabled. */ }
   const historical = pastIncorporation(startDate, today)
@@ -36,6 +38,8 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
   const reviewPending = historical && !historyReviewed
   const paymentReviewValid = historyReviewed && (!d.equipment || equipmentReviewed) && (Number(monthlyPrice) === d.plan.price || priceReason.trim().length >= 5)
     && paidMonths.every(p=>p.paid_date && p.paid_date <= today && schedule?.months.some(m=>m.month===p.month) && p.month<=today.slice(0,7))
+  const draftInput={startDate,chargeEnrollment,chargePlus,monthlyPrice:Number(monthlyPrice),paymentChoice,priceReason,paidMonths}
+  const draftValid=!!quote&&academyReviewDraftSchema.safeParse(draftInput).success
   const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7'
 
   async function updateReview() {
@@ -44,6 +48,11 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
       setError(result.error)
       if ('closed' in result && result.closed) setClosed(true)
       return
+    }
+    // A newer saved draft must be loaded explicitly, not overwritten with stale edits.
+    if(result.context.review_draft?.saved_at!==context.review_draft?.saved_at){
+      const restored=academyReviewInitial(result.context)
+      setContext(result.context);setStartDate(restored.startDate);setChargeEnrollment(restored.chargeEnrollment);setChargePlus(restored.chargePlus);setMonthlyPrice(String(restored.monthlyPrice));setPaymentChoice(restored.paymentChoice);setPriceReason(restored.priceReason);setPaidMonths(restored.paidMonths);setHistoryReviewed(false);setEquipmentReviewed(false);setError('');setReviewMessage('Se ha cargado la revisión guardada más reciente. Comprueba los importes antes de continuar.');return
     }
     const retained = retainedAcademyReviewInput(result.context, startDate, chargeEnrollment, chargePlus)
     setHistoryReviewed(false)
@@ -62,6 +71,20 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
     try { await updateReview() }
     catch { setError('No se pudo actualizar la revisión. Conservamos tus cambios; vuelve a intentarlo.') }
     finally { inFlight.current = false; setBusy(false) }
+  }
+
+  async function saveDraft() {
+    if(inFlight.current||closed||!draftValid)return
+    inFlight.current=true;setBusy(true);setSavingDraft(true);setError('');setReviewMessage('')
+    try {
+      const result=await saveAcademyReviewDraft(r.id,context.revision,draftInput)
+      if(!result.success){setError(result.error);return}
+      const saved=academyReviewInitial(result.context)
+      setContext(result.context);setStartDate(saved.startDate);setChargeEnrollment(saved.chargeEnrollment);setChargePlus(saved.chargePlus);setMonthlyPrice(String(saved.monthlyPrice));setPaymentChoice(saved.paymentChoice);setPriceReason(saved.priceReason);setPaidMonths(saved.paidMonths);setHistoryReviewed(false);setEquipmentReviewed(false)
+      // Do not turn a provisional draft into a confirmation on reopen.
+      setReviewMessage('Revisión guardada. Puedes salir y retomarla más tarde. No se ha aceptado la plaza, creado recibos ni enviado ningún correo.')
+    } catch {setError('No se pudo confirmar el guardado. Actualiza la revisión antes de reintentar.')}
+    finally {inFlight.current=false;setBusy(false);setSavingDraft(false)}
   }
 
   async function accept() {
@@ -132,7 +155,7 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
           </div>
           <div className="grid gap-4 border-t pt-5 sm:grid-cols-2">
             <label className="text-sm font-bold text-navy">Cuota mensual acordada (€)<input type="number" min="0.01" max="10000" step="0.01" value={monthlyPrice} onChange={e=>{setMonthlyPrice(e.target.value);setHistoryReviewed(false)}} className="mt-2 min-h-12 w-full rounded-xl border p-3"/><span className="mt-1 block text-xs font-normal text-slate-500">Cuota solicitada: {euros(d.plan.price)}</span></label>
-            <label className="text-sm font-bold text-navy">Forma de pago de las cuotas pendientes<select value={paymentChoice} onChange={e=>{setPaymentChoice(e.target.value);setHistoryReviewed(false)}} className="mt-2 min-h-12 w-full rounded-xl border bg-white p-3"><option value="monthly_card">Tarjeta · Stripe mensual</option><option value="cash">Efectivo</option></select></label>
+            <label className="text-sm font-bold text-navy">Forma de pago de las cuotas pendientes<select value={paymentChoice} onChange={e=>{setPaymentChoice(e.target.value==='cash'?'cash':'monthly_card');setHistoryReviewed(false)}} className="mt-2 min-h-12 w-full rounded-xl border bg-white p-3"><option value="monthly_card">Tarjeta · Stripe mensual</option><option value="cash">Efectivo</option></select></label>
           </div>
           {Number(monthlyPrice)!==d.plan.price && <label className="block text-sm font-bold text-navy">Motivo de la cuota acordada<input value={priceReason} maxLength={500} onChange={e=>setPriceReason(e.target.value)} placeholder="Por ejemplo, descuento acordado con la familia" className="mt-2 min-h-12 w-full rounded-xl border p-3"/></label>}
           {schedule && <div className="space-y-3 border-t pt-5">
@@ -184,9 +207,12 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
           <p className="mt-3 text-xs leading-relaxed text-slate-500">Enero de 2027: cuota íntegra para todas las incorporaciones por recuperación de festivos. Resto de meses: días 1–7: 100 % · 8–15: 75 % · 16–22: 50 % · 23–fin: 25 %.</p>
         </>}
         {reviewPending && <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm"><strong>Revisión de pagos anteriores obligatoria</strong><p className="mt-2">{historyReviewMessage}</p><p className="mt-2">Completa los meses abonados y confirma la revisión en esta pantalla antes de aceptar. Así se registran esos pagos y se prepara la tarjeta solo para los importes pendientes.</p></div>}
+        {context.review_draft && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-700">Hay una revisión guardada. Comprueba de nuevo los datos y las casillas antes de aceptar.</p>}
+        <button type="button" disabled={busy || closed || !draftValid} onClick={saveDraft} className="mt-6 min-h-12 w-full rounded-xl border border-navy bg-white px-4 py-3 font-bold text-navy disabled:opacity-50">{savingDraft?'Guardando revisión…':'Guardar revisión'}</button>
+        <p className="mt-2 text-center text-xs text-slate-500">Guarda fecha, cuota, forma de pago, matrícula, Plus y meses anotados, sin aceptar ni cobrar.</p>
         {reviewMessage && <p role="status" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">{reviewMessage}</p>}
         {error && <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700"><p role="alert">{error}</p>{!closed && <button type="button" disabled={busy} onClick={refreshReview} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-red-200 bg-white px-3 font-semibold disabled:opacity-50"><RefreshCw size={16} />Actualizar revisión sin perder cambios</button>}</div>}
-        <button type="button" disabled={busy || closed || !quote || !paymentReviewValid} onClick={accept} className="mt-6 min-h-12 w-full rounded-xl bg-gold px-4 py-3 font-bold text-navy transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50">{busy ? 'Aceptando plaza…' : 'Aceptar plaza y enviar bienvenida'}</button>
+        <button type="button" disabled={busy || closed || !quote || !paymentReviewValid} onClick={accept} className="mt-6 min-h-12 w-full rounded-xl bg-gold px-4 py-3 font-bold text-navy transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50">{busy && !savingDraft ? 'Aceptando plaza…' : 'Aceptar plaza y enviar bienvenida'}</button>
         <p className="mt-3 text-center text-xs leading-relaxed text-slate-500">Se vincula el jugador, se registran los pagos en efectivo que has confirmado y se crean los recibos pendientes. La familia recibe el resumen revisado.</p>
       </section>
     </div>}

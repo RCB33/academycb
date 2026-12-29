@@ -79,6 +79,13 @@ function load(file) {
  assert.deepEqual(calls.at(-1).args.payment_review_input,financial)
  assert.equal((await accept(id,{...review,paymentReview:{...financial,payment_choice:'transfer'}})).success,false)
  assert.equal((await accept(id,{...review,paymentReview:{...financial,paid_months:[{month:'2026-12',paid_date:'2026-02-31'}]}})).success,false)
+ // The draft action does not call acceptance/onboarding/email, even for an incomplete review.
+ const {saveAcademyReviewDraft:save}=load('src/app/actions/academy-request-review.ts')
+ const draft={startDate:'2027-01-08',chargeEnrollment:true,chargePlus:false,monthlyPrice:60,paymentChoice:'cash',priceReason:'',paidMonths:[]}
+ const beforeMail=emailCount;const n=calls.length
+ assert.equal((await save(id,'a'.repeat(32),draft)).success,true);assert.equal(calls.at(-1).name,'save_academy_review_draft');assert.deepEqual(calls.at(-1).args.draft_input,draft);assert.equal(calls.length,n+1);assert.equal(emailCount,beforeMail)
+ assert.equal((await save(id,'a'.repeat(32),{...draft,monthlyPrice:60.001})).success,false);assert.equal(calls.length,n+1)
+ authorized=false;await assert.rejects(()=>save(id,'a'.repeat(32),draft),/No autorizado/);authorized=true
  emailCount=2
  authorized = false; await assert.rejects(() => accept(id, review), /No autorizado/); await assert.rejects(() => refresh(id), /No autorizado/); assert.equal(emailCount, 2)
  console.log('PASS: review preview, proration boundaries, month move, fee/Plus exemptions, server requires review/admin, stale review refresh retains edits and exemptions, closed and unauthorized reviews blocked; refresh and failed approval send no mail. Mocks only.')

@@ -17,8 +17,20 @@ export const academyRequestReviewSchema = z.object({
   revision: z.string().regex(/^[a-f0-9]{32}$/),
 })
 export type AcademyRequestReviewInput = z.infer<typeof academyRequestReviewSchema>
+// A draft is not an approval, payment, or amended offer; only structured fields are saved.
+export const academyReviewDraftSchema = z.object({
+  startDate: calendarDate,
+  chargeEnrollment: z.boolean(),
+  chargePlus: z.boolean(),
+  monthlyPrice: z.number().positive().max(10000).refine(n=>Math.abs(n*100-Math.round(n*100))<0.000001),
+  paymentChoice: z.enum(['cash','monthly_card']),
+  priceReason: z.string().max(500),
+  paidMonths: z.array(z.object({month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),paid_date:z.union([calendarDate,z.literal('')])})).max(12),
+})
+export type AcademyReviewDraft = z.infer<typeof academyReviewDraftSchema>
 export type AcademyRequestReviewContext = {
   revision: string
+  review_draft?: {input: AcademyReviewDraft; saved_at:string}
   child_id: string | null
   fee_exempt: boolean
   plus_recorded: boolean
@@ -66,4 +78,12 @@ export function reviewedPaymentSchedule(quote: ReturnType<typeof academyQuote>, 
   return {months, paidTotal:months.filter(m=>paid.has(m.month)).reduce((n,m)=>n+m.amount,0),
     dueNow:Math.round((pending.filter(m=>m.month<=cutoff).reduce((n,m)=>n+m.amount,0)+quote.enrollment_fee+quote.plus+(quote.equipment??0))*100)/100,
     future:pending.filter(m=>m.month>cutoff)}
+}
+
+export function academyReviewInitial(context: AcademyRequestReviewContext): AcademyReviewDraft {
+  const d=context.request.academy_details
+  const parsed=academyReviewDraftSchema.safeParse(context.review_draft?.input)
+  const draft=parsed.success?parsed.data:null
+  const startDate=draft && draft.startDate>=d.plan.season_start && draft.startDate<=d.plan.season_end?draft.startDate:d.start_date
+  return {startDate,chargeEnrollment:!context.fee_exempt && d.plan.enrollment_fee>0 && (draft?.chargeEnrollment??d.admin_completion?.charge_enrollment??true),chargePlus:!context.plus_recorded && d.quote.plus===50 && (draft?.chargePlus??true),monthlyPrice:draft?.monthlyPrice??d.plan.price,paymentChoice:draft?.paymentChoice??(d.payment_choice==='cash'?'cash':'monthly_card'),priceReason:draft?.priceReason??'',paidMonths:draft?.paidMonths??[]}
 }
