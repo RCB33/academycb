@@ -25,7 +25,16 @@ const { NextRequest } = require('next/server')
  const visit=path=>middleware.updateSession(new NextRequest('https://www.academycostabrava.com'+path,{headers:{cookie:'sb-fixture-auth-token.0=stale; preference=keep'}}))
  const expired=await visit('/portal/dashboard');assert.equal(expired.status,307);assert.equal(expired.headers.get('location'),'https://www.academycostabrava.com/portal');assert.match(expired.headers.get('set-cookie'),/sb-fixture-auth-token.0=;/);assert.match(expired.headers.get('set-cookie'),/Max-Age=0/)
  assert.equal((await visit('/portal')).status,200)
+ const paymentLogin=await visit('/portal/pagos')
+ const loginURL=new URL(paymentLogin.headers.get('location'))
+ assert.equal(loginURL.pathname,'/portal')
+ assert.equal(loginURL.searchParams.get('next'),'/portal/pagos')
  user={id:'fixture',email_confirmed_at:'yes'};cookieValue='renewed';cookieAge=3600
+ assert.equal(new URL((await visit(loginURL.pathname+loginURL.search)).headers.get('location')).pathname,'/portal/pagos')
+ for(const invalid of ['//example.com','/portal/pagos-extra','/portal/pagos?next=bad','/portal/pagos/otro']) {
+  const result=await visit('/portal?next='+encodeURIComponent(invalid))
+  assert.equal(new URL(result.headers.get('location')).pathname,'/portal/dashboard')
+ }
  for(const [path,r,l] of [['/portal','guardian',true],['/portal/dashboard','guardian',false],['/admin/dashboard','guardian',true],['/coach','guardian',true],['/portal/dashboard','finance',true]]) {
   role=r;linked=l;const response=await visit(path);assert.equal(response.status,307,path);assert.match(response.headers.get('set-cookie'),/sb-fixture-auth-token.0=renewed/,path)
  }

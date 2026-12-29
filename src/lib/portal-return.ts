@@ -1,6 +1,7 @@
 import { billingReturnPath } from '@/lib/billing-request'
 import { wallReturnPath } from '@/lib/community-social'
 export function portalReturnPath(value: string | null) {
+    if (value === '/portal/pagos') return value
     return billingReturnPath(value) || wallReturnPath(value)
 }
 
