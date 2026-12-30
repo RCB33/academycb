@@ -12,6 +12,12 @@ import { academyCashInstructions } from '@/lib/academy-cash-instructions'
 const euros = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n)
 const dateLabel = (date: string) => new Date(date + 'T12:00:00Z').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
+function showReviewFeedback(element: HTMLParagraphElement | null) {
+  if (!element) return
+  element.focus({ preventScroll: true })
+  element.scrollIntoView({ block: 'center' })
+}
+
 export function AcademyRequestReview({ context: initialContext }: { context: AcademyRequestReviewContext }) {
   const [context, setContext] = useState(initialContext)
   const [reviewMessage, setReviewMessage] = useState('')
@@ -210,8 +216,8 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
         {context.review_draft && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-700">Hay una revisión guardada. Comprueba de nuevo los datos y las casillas antes de aceptar.</p>}
         <button type="button" disabled={busy || closed || !draftValid} onClick={saveDraft} className="mt-6 min-h-12 w-full rounded-xl border border-navy bg-white px-4 py-3 font-bold text-navy disabled:opacity-50">{savingDraft?'Guardando revisión…':'Guardar revisión'}</button>
         <p className="mt-2 text-center text-xs text-slate-500">Guarda fecha, cuota, forma de pago, matrícula, Plus y meses anotados, sin aceptar ni cobrar.</p>
-        {reviewMessage && <p role="status" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">{reviewMessage}</p>}
-        {error && <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700"><p role="alert">{error}</p>{!closed && <button type="button" disabled={busy} onClick={refreshReview} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-red-200 bg-white px-3 font-semibold disabled:opacity-50"><RefreshCw size={16} />Actualizar revisión sin perder cambios</button>}</div>}
+        {reviewMessage && <p ref={showReviewFeedback} tabIndex={-1} role="status" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">{reviewMessage}</p>}
+        {error && <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700"><p ref={showReviewFeedback} tabIndex={-1} role="alert">{error}</p>{!closed && <button type="button" disabled={busy} onClick={refreshReview} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-red-200 bg-white px-3 font-semibold disabled:opacity-50"><RefreshCw size={16} />Actualizar revisión sin perder cambios</button>}</div>}
         <button type="button" disabled={busy || closed || !quote || !paymentReviewValid} onClick={accept} className="mt-6 min-h-12 w-full rounded-xl bg-gold px-4 py-3 font-bold text-navy transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50">{busy && !savingDraft ? 'Aceptando plaza…' : 'Aceptar plaza y enviar bienvenida'}</button>
         <p className="mt-3 text-center text-xs leading-relaxed text-slate-500">Se vincula el jugador, se registran los pagos en efectivo que has confirmado y se crean los recibos pendientes. La familia recibe el resumen revisado.</p>
       </section>
