@@ -91,7 +91,7 @@ async function AcademyEnrollmentInfo() {
     const translate = await getT()
 
     const offer = await getAcademyOffer()
-    const plans = offer.plans.map(p=>({title:p.name,price:`${p.price} €`,suffix:'/ mes',detail:`${p.description} Matrícula nuevos jugadores: ${p.enrollment_fee} €.`,featured:p.sessions_per_week===2}))
+    const plans = offer.plans.map(p=>({title:p.name,price:`${p.price} €`,suffix:'/ mes',detail:`${p.description} Matrícula nuevos jugadores: ${p.enrollment_fee} €.`,featured:p.sessions_per_week===2,includesJanuary2027:p.season_start <= '2027-01-31' && p.season_end >= '2027-01-01'}))
 
     return (
         <section className="mb-8 rounded-3xl border border-white/15 bg-navy p-6 text-white shadow-2xl shadow-navy/20 md:mb-10 md:p-10" aria-labelledby="academy-enrollment-title">
@@ -111,6 +111,9 @@ async function AcademyEnrollmentInfo() {
                         <h3 className="mt-3 font-heading text-2xl font-bold uppercase">{translate(plan.title)}</h3>
                         <p className={`mt-2 min-h-10 text-xs leading-relaxed ${plan.featured ? 'text-navy/80' : 'text-slate-300'}`}>{translate(plan.detail)}</p>
                         <p className="mt-4 border-t border-current/20 pt-3"><span className="font-heading text-4xl font-black">{translate(plan.price)}</span><span className="ml-1 text-xs font-bold uppercase">{translate(plan.suffix)}</span></p>
+                        {plan.includesJanuary2027 && (
+                            <p className="mt-2 text-sm font-semibold leading-relaxed">{translate("Si te incorporas en enero de 2027, pagas el 100 % del mes porque se recuperan las clases de los festivos.")}</p>
+                        )}
                     </article>
                 )))}
             </div>
