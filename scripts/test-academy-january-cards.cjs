@@ -29,6 +29,7 @@ async function test(browser, locale) {
   for (const [index, price] of [75, 140].entries()) {
     const card = cards.nth(index)
     const note = card.locator('p').last()
+    assert.equal(((await card.innerText()).match(/Matrícula/g) || []).length, 1)
     assert.ok((await note.innerText()).includes(labels[locale]))
     assert.match(await note.innerText(), /100\s*%/)
     assert.ok((await note.evaluate(e => e.previousElementSibling.innerText)).includes(price + ' €'))
@@ -39,6 +40,9 @@ async function test(browser, locale) {
     for (const [date, rate] of [['2027-01-08', 100], ['2027-01-09', 75], ['2027-01-15', 75], ['2027-01-16', 50], ['2027-01-22', 50], ['2027-01-23', 25], ['2027-02-08', 75]]) {
       await field('start_date').fill(date)
       await quote.locator('dt').first().filter({ hasText: rate + ' %' }).waitFor()
+      assert.ok(await quote.locator('dd').evaluateAll(nodes => nodes.every(node =>
+        getComputedStyle(node).whiteSpace === 'nowrap' && node.scrollWidth <= node.clientWidth &&
+        node.getBoundingClientRect().right <= innerWidth)))
       assert.equal(await quote.locator('dd').first().innerText(), (price * rate / 100).toFixed(2) + ' €')
     }
   }
