@@ -2,7 +2,7 @@
 import { useT } from '@/lib/i18n/client'
 
 
-import { useState, useRef } from 'react'
+import { useCallback, useState, useRef } from 'react'
 import SignatureCanvas from 'react-signature-canvas'
 import {
     Dialog,
@@ -41,6 +41,25 @@ export function SignatureModal({ isOpen, onClose, guardianId, documentType, docu
     const [choices, setChoices] = useState((players || []).map(p => ({ childId: p.id, options: { ...p.options } })))
     const [confirmed, setConfirmed] = useState(false)
 
+    // Mobile browser chrome can resize the viewport during a stroke. Keep the
+    // original bitmap and map subsequent input to its displayed size.
+    const attachPad = useCallback((pad: SignatureCanvas | null) => {
+        padRef.current = pad
+        if (!pad) return
+        const canvas = pad.getCanvas()
+        const observer = new ResizeObserver(() => {
+            const { clientWidth, clientHeight } = canvas
+            if (clientWidth && clientHeight) {
+                canvas.getContext('2d')?.setTransform(canvas.width / clientWidth, 0, 0, canvas.height / clientHeight, 0, 0)
+            }
+        })
+        observer.observe(canvas)
+        return () => {
+            observer.disconnect()
+            padRef.current = null
+        }
+    }, [])
+
     const clearSignature = () => {
         padRef.current?.clear()
     }
@@ -53,9 +72,8 @@ export function SignatureModal({ isOpen, onClose, guardianId, documentType, docu
         }
 
         setIsSubmitting(true)
-        const signatureBase64 = preferencesOnly ? undefined : padRef.current!.getTrimmedCanvas().toDataURL('image/png')
-
         try {
+            const signatureBase64 = preferencesOnly ? undefined : padRef.current!.getTrimmedCanvas().toDataURL('image/png')
             const result = preferencesOnly ? await saveImageConsentChoices({ guardianId, choices, confirmed }) : await createSignature({
                 guardianId,
                 documentType,
@@ -117,7 +135,8 @@ export function SignatureModal({ isOpen, onClose, guardianId, documentType, docu
                 {!preferencesOnly && <div className="my-6">
                     <div className="border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 overflow-hidden" style={{ width: '100%', height: '200px' }}>
                         <SignatureCanvas
-                            ref={padRef}
+                            ref={attachPad}
+                            clearOnResize={false}
                             canvasProps={{
                                 className: 'sigCanvas w-full h-full cursor-crosshair'
                             }}
