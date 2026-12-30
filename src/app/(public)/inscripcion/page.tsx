@@ -109,10 +109,10 @@ async function AcademyEnrollmentInfo() {
                     <article key={plan.title} className={`rounded-2xl border p-5 ${plan.featured ? 'border-gold bg-gold text-navy' : 'border-white/15 bg-white/5'}`}>
                         <CalendarDays className={`h-5 w-5 ${plan.featured ? 'text-navy' : 'text-gold'}`} />
                         <h3 className="mt-3 font-heading text-2xl font-bold uppercase">{translate(plan.title)}</h3>
-                        <p className={`mt-2 min-h-10 text-xs leading-relaxed ${plan.featured ? 'text-navy/80' : 'text-slate-300'}`}>{translate(plan.detail)}</p>
+                        <p className={`mt-2 min-h-10 text-xs leading-relaxed ${plan.featured ? 'text-navy/80' : 'text-slate-300'}`}>{translate(plan.includesJanuary2027 ? plan.detail.replace('Primera mensualidad según el día de incorporación:', 'Primera mensualidad fuera de enero de 2027:') : plan.detail)}</p>
                         <p className="mt-4 border-t border-current/20 pt-3"><span className="font-heading text-4xl font-black">{translate(plan.price)}</span><span className="ml-1 text-xs font-bold uppercase">{translate(plan.suffix)}</span></p>
                         {plan.includesJanuary2027 && (
-                            <p className="mt-2 text-sm font-semibold leading-relaxed">{translate("Si te incorporas en enero de 2027, pagas el 100 % del mes porque se recuperan las clases de los festivos.")}</p>
+                            <p className="mt-2 text-sm font-semibold leading-relaxed">{translate("Si empiezas del 1 al 8 de enero de 2027, pagas el 100 % porque se recuperan las clases de los festivos. Del 9 al 15 pagas el 75 %, del 16 al 22 el 50 % y del 23 al 31 el 25 %.")}</p>
                         )}
                     </article>
                 )))}

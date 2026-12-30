@@ -33,8 +33,8 @@ assert.equal(offerTournamentQuote(['champions'],false,tournament).kit,0);assert.
 console.log('PASS: all proration boundaries, cents, final month, invalid dates/prices, live campus/tournament prices, duplicate weeks and unavailable selections; no network or financial writes.')
 // January 2027 holiday recovery: one seasonal exception, never repeat annually.
 for(let day=1;day<=31;day++){
- const date=`2027-01-${String(day).padStart(2,'0')}`;assert.equal(firstMonthPercent(date),100)
- const q=academyQuote(plan,date,false,65);assert.equal(q.first_month,75);assert.equal(q.first_total,170);assert.equal(q.remaining.length,4);assert.deepEqual(q.remaining[0],{month:'2027-02',amount:75,due_date:'2027-02-01'})
+ const date=`2027-01-${String(day).padStart(2,'0')}`;const pct=day<=8?100:day<=15?75:day<=22?50:25;assert.equal(firstMonthPercent(date),pct)
+ const q=academyQuote(plan,date,false,65);assert.equal(q.first_month,75*pct/100);assert.equal(q.first_total,95+75*pct/100);assert.equal(q.remaining.length,4);assert.deepEqual(q.remaining[0],{month:'2027-02',amount:75,due_date:'2027-02-01'})
 }
 assert.equal(firstMonthPercent('2026-01-08'),75);assert.equal(firstMonthPercent('2028-01-31'),25);assert.equal(firstMonthPercent('2026-12-31'),25);assert.equal(firstMonthPercent('2027-02-08'),75);assert.equal(firstMonthPercent('2027-02-16'),50);assert.equal(firstMonthPercent('2027-02-23'),25)
-console.log('PASS January 2027: 31 days, €75 + €30 + €65 = €170; February and other years retain standard percentages.')
+console.log('PASS January 2027: 31 days, full fee through Jan 8 only, plus enrollment and kit; February and other years retain standard percentages.')

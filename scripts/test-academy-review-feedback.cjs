@@ -66,7 +66,7 @@ const assert = require('node:assert/strict'),
       await p.clock.setFixedTime(new Date('2026-12-30T09:30:00Z'))
       const date = p.locator('#review-start-date')
       await date.fill('2027-01-19')
-      assert.ok((await p.locator('body').innerText()).includes('100 %'))
+      assert.ok((await p.locator('body').innerText()).includes('37,50'))
       const save = p.getByRole('button', { name: 'Guardar revisión', exact: true })
       const press = () => (devices[device].hasTouch ? save.tap() : save.click())
       const assertVisible = async (el) => {
@@ -95,7 +95,7 @@ const assert = require('node:assert/strict'),
       await status.waitFor({ state: 'hidden' })
       assert.equal(await date.inputValue(), '2027-01-19')
       assert.deepEqual(await p.evaluate(() => [window.saves, window.accepts]), [1, 0])
-      console.log('PASS', device, 'January full, saved and restored on reopen without accepting')
+      console.log('PASS', device, 'January 19 at 50%, saved and restored on reopen without accepting')
       await p.close()
     }
   } finally {

@@ -63,7 +63,7 @@ export function AcademyRequestCompletion({ context, offer }: { context: AcademyC
         </div>}
         <div><label htmlFor="completion-start" className="font-bold text-navy">Día de incorporación</label>
           <input id="completion-start" required type="date" min={plan?.season_start} max={plan?.season_end} className={field} value={startDate} onChange={e => setStartDate(e.target.value)} />
-          <p className="mt-2 text-xs text-slate-500">La primera cuota se calcula con esta fecha, no con la fecha de la solicitud. Enero de 2027: cuota completa por recuperación de festivos.</p>
+          <p className="mt-2 text-xs text-slate-500">La primera cuota se calcula con esta fecha, no con la fecha de la solicitud. Enero de 2027 por recuperación de festivos · 1–8 al 100 % · 9–15 al 75 % · 16–22 al 50 % · 23–31 al 25 %.</p>
         </div>
         <div><label htmlFor="completion-payment" className="font-bold text-navy">Cómo paga</label>
           <select id="completion-payment" required className={field} value={paymentChoice} onChange={e => setPaymentChoice(e.target.value)}>

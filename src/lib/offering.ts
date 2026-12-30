@@ -54,10 +54,14 @@ export function academyEquipmentSelection(offer:AcademyEquipmentOffer|null|undef
   return {product_id:offer.id,name:offer.name,price:owns?0:offer.price,size,foot_size,owns,acknowledged:true}
 }
 
+// The first training sessions are made up after the Christmas break.
+export function fullJanuary2027Fee(startDate:string) {
+  return startDate >= '2027-01-01' && startDate <= '2027-01-08'
+}
+
 export function firstMonthPercent(startDate:string) {
   calendarDate.parse(startDate)
-  // January 2027 holiday sessions are recovered; this is a one-season exception.
-  if(startDate.startsWith('2027-01-')) return 100
+  if(fullJanuary2027Fee(startDate)) return 100
   const day=Number(startDate.slice(8,10))
   return day<=7?100:day<=15?75:day<=22?50:25
 }

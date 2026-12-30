@@ -1,5 +1,6 @@
 'use server'
 
+import { fullJanuary2027Fee } from '@/lib/offering'
 import { requireAdmin } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
@@ -22,7 +23,7 @@ export async function assignFamilyPlan(input: z.input<typeof assignment>) {
     try {
         const { supabase } = await requireAdmin()
         const data = assignment.parse(input)
-        if(data.startDate.startsWith('2027-01-') && data.january2027FullFee !== true) return { success:false, error:'La cuota de enero ha cambiado. Recarga y revisa los importes antes de asignar el plan.' }
+        if(data.startDate.startsWith('2027-01-') && data.january2027FullFee !== fullJanuary2027Fee(data.startDate)) return { success:false, error:'La cuota de enero ha cambiado. Recarga y revisa los importes antes de asignar el plan.' }
         // Legacy receipts cannot safely be matched to new monthly obligations.
         // Do not infer a covered month from the payment date or alter Karen's records.
         const { data: legacy, error: legacyError } = await supabase.from('payments')

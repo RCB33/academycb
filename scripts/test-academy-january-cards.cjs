@@ -28,21 +28,22 @@ async function test(browser, locale) {
   await field('plan_id').waitFor()
   for (const [index, price] of [75, 140].entries()) {
     const card = cards.nth(index)
-    const note = card.getByText(labels[locale], { exact: false })
+    const note = card.locator('p').last()
+    assert.ok((await note.innerText()).includes(labels[locale]))
     assert.match(await note.innerText(), /100\s*%/)
     assert.ok((await note.evaluate(e => e.previousElementSibling.innerText)).includes(price + ' €'))
     assert.ok(await note.evaluate(e => e.scrollWidth <= e.clientWidth))
     await field('plan_id').selectOption({ index: index + 1 })
     await field('group_id').selectOption({ index: 1 })
     if (index) await field('second_group_id').selectOption({ index: 1 })
-    for (const [date, rate] of [['2027-01-19', 100], ['2027-02-19', 50]]) {
+    for (const [date, rate] of [['2027-01-08', 100], ['2027-01-09', 75], ['2027-01-15', 75], ['2027-01-16', 50], ['2027-01-22', 50], ['2027-01-23', 25], ['2027-02-08', 75]]) {
       await field('start_date').fill(date)
       await quote.locator('dt').first().filter({ hasText: rate + ' %' }).waitFor()
       assert.equal(await quote.locator('dd').first().innerText(), (price * rate / 100).toFixed(2) + ' €')
     }
   }
   assert.deepEqual(errors, [])
-  console.log('PASS', locale, 'mobile, both prices, January 100%, February 50%')
+  console.log('PASS', locale, 'mobile, both prices, January cutoffs and February control')
   await page.close()
 }
 

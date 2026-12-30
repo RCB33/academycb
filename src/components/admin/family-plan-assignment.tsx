@@ -1,5 +1,6 @@
 'use client'
 
+import { fullJanuary2027Fee } from '@/lib/offering'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -42,7 +43,7 @@ export function FamilyPlanAssignment({ childId, childName, plans, teams, default
         if (!plan || !preview || busy) return
         setBusy(true)
         try {
-            const result = await assignFamilyPlan({january2027FullFee:startDate.startsWith('2027-01-'),paymentMethod,requestId,childId,planId,planVersion:plan.updated_at,startDate,dueDay:plan.frequency==='mensual'?1:due,discount,promotion,enrollment,plus,teamId:team||null,secondTeamId:needsTwo?secondTeam||null:null})
+            const result = await assignFamilyPlan({january2027FullFee:fullJanuary2027Fee(startDate),paymentMethod,requestId,childId,planId,planVersion:plan.updated_at,startDate,dueDay:plan.frequency==='mensual'?1:due,discount,promotion,enrollment,plus,teamId:team||null,secondTeamId:needsTwo?secondTeam||null:null})
             if (!result.success) { toast.error(result.error); return }
             toast.success(result.notice||'Plan asignado y cuotas pendientes creadas.')
             setOpen(false); router.refresh(); onComplete?.()
@@ -66,7 +67,7 @@ export function FamilyPlanAssignment({ childId, childName, plans, teams, default
                     {plan?.season_end && <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">Temporada {plan.season_start} → {plan.season_end}. Solo se generan las mensualidades restantes, nunca meses posteriores al final del curso.</p>}
                     <label className="block text-sm font-medium">Forma de pago acordada<select className={field} value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as 'cash'|'stripe')}><option value="cash">Efectivo</option><option value="stripe">Tarjeta · suscripción mensual con Stripe</option></select></label>
                     <label className="block text-sm font-medium">2. Fecha de incorporación<input type="date" className={field} min={plan?.season_start||undefined} max={plan?.season_end||undefined} value={startDate} onChange={e=>setStartDate(e.target.value)} /></label>
-                    {plan?.frequency==='mensual'?<p className="rounded-lg bg-blue-50 p-3 text-sm">Enero de 2027: 100 % por recuperación de festivos. Resto de meses, primera cuota: 1–7, 100 % · 8–15, 75 % · 16–22, 50 % · 23–fin, 25 %. Después, día 1 de cada mes; seguimiento desde el día 5.</p>:<label className="block text-sm">Día de vencimiento<input type="number" min="1" max="28" className={field} value={due} onChange={e=>setDue(Number(e.target.value))}/></label>}
+                    {plan?.frequency==='mensual'?<p className="rounded-lg bg-blue-50 p-3 text-sm">Enero de 2027 por recuperación de festivos · 1–8 al 100 % · 9–15 al 75 % · 16–22 al 50 % · 23–31 al 25 %. Resto de meses, primera cuota: 1–7, 100 % · 8–15, 75 % · 16–22, 50 % · 23–fin, 25 %. Después, día 1 de cada mes; seguimiento desde el día 5.</p>:<label className="block text-sm">Día de vencimiento<input type="number" min="1" max="28" className={field} value={due} onChange={e=>setDue(Number(e.target.value))}/></label>}
                     <label className="block text-sm font-medium">3. Grupo {plan?.sessions_per_week?'y horario':'(opcional)'}
                         <select className={field} value={team} onChange={e=>setTeam(e.target.value)}>
                             <option value="">{plan?.sessions_per_week?'Elige el grupo':'Mantener equipo actual / asignar después'}</option>
