@@ -1,7 +1,7 @@
 import { getPortalViewer, getFamilyViewScope } from '@/lib/admin-view'
 
 import { getT } from '@/lib/i18n/server'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Bell, Calendar as CalendarIcon, Megaphone } from "lucide-react"
 import { redirect } from 'next/navigation'
 import { PortalPageHeader } from '@/components/portal/portal-page-header'
@@ -15,8 +15,18 @@ export default async function ComunicadosWallPage() {
 
     if (!user) redirect('/portal')
 
-    // Get basic guardian
-    const { data: guardian } = await supabase.from('guardians').select('id').eq('user_id', user.id).single()
+    const retry = (
+        <div role="alert" className="mx-auto max-w-3xl rounded-xl border border-amber-300 bg-amber-50 p-5 text-navy">
+            <p>{translate("No se han podido cargar los comunicados.")}</p>
+            <form method="get" action="/portal/comunicados">
+                <button type="submit" className="mt-2 inline-flex min-h-11 items-center font-semibold underline">
+                    {translate("Volver a intentar")}
+                </button>
+            </form>
+        </div>
+    )
+    const { data: guardian, error: guardianError } = await supabase.from('guardians').select('id').eq('user_id', user.id).maybeSingle()
+    if (guardianError) return retry
 
     if (!guardian) {
         return (
@@ -35,7 +45,8 @@ export default async function ComunicadosWallPage() {
         const categories = ['Todos',...names].filter((name): name is string => typeof name === 'string').map(name => JSON.stringify(name)).join(',')
         query = query.or(`recipient_user_ids.cs.{${user.id}},and(recipient_user_ids.is.null,category_name.in.(${categories}))`)
     }
-    const { data: messages } = await query.order('created_at',{ascending:false}).limit(30)
+    const { data: messages, error } = await query.order('created_at',{ascending:false}).limit(30)
+    if (error) return retry
 
     return (
         <div className="max-w-3xl mx-auto space-y-6">

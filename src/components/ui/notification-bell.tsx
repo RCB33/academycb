@@ -2,7 +2,7 @@
 import { useT } from '@/lib/i18n/client'
 
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Bell, Check, Info, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,55 +10,69 @@ import {
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuLabel,
-    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { getUserNotifications, markNotificationAsRead, markAllNotificationsAsRead, Notification, NotificationType } from '@/app/actions/notifications'
-import Link from 'next/link'
 import { cn } from '@/lib/utils'
 
 export function NotificationBell() {
     const translate = useT()
 
     const [notifications, setNotifications] = useState<Notification[]>([])
-    const [unreadCount, setUnreadCount] = useState(0)
+    const unreadCount = notifications.filter(n => !n.is_read).length
     const [isOpen, setIsOpen] = useState(false)
     const [isLoading, setIsLoading] = useState(true)
 
+    const [loadFailed, setLoadFailed] = useState(false)
+    const [saveFailed, setSaveFailed] = useState(false)
+    const latest = useRef(0)
+
     const fetchNotifications = async () => {
-        setIsLoading(true)
-        const { notifications, unreadCount } = await getUserNotifications()
-        setNotifications(notifications)
-        setUnreadCount(unreadCount)
-        setIsLoading(false)
+        const request = ++latest.current
+        try {
+            const result = await getUserNotifications()
+            if (request !== latest.current) return
+            setLoadFailed(Boolean(result.error))
+            if (!result.error) setNotifications(result.notifications)
+        } catch {
+            if (request === latest.current) setLoadFailed(true)
+        } finally {
+            if (request === latest.current) setIsLoading(false)
+        }
     }
 
     useEffect(() => {
-        fetchNotifications()
+        const initial = setTimeout(() => { void fetchNotifications() }, 0)
         const timer=setInterval(()=>{if(document.visibilityState==='visible')void fetchNotifications()},60000)
         const onFocus=()=>{void fetchNotifications()}
         window.addEventListener('focus',onFocus)
-        return ()=>{clearInterval(timer);window.removeEventListener('focus',onFocus)}
+        return () => {
+            clearTimeout(initial)
+            clearInterval(timer)
+            window.removeEventListener('focus', onFocus)
+        }
     }, [])
 
-    const handleMarkAsRead = async (id: string) => {
-        await markNotificationAsRead(id)
-        setNotifications(prev =>
-            prev.map(n => n.id === id ? { ...n, is_read: true } : n)
-        )
-        setUnreadCount(prev => Math.max(0, prev - 1))
-    }
-
-    const handleMarkAllAsRead = async () => {
-        await markAllNotificationsAsRead()
-        setNotifications(prev => prev.map(n => ({ ...n, is_read: true })))
-        setUnreadCount(0)
+    const markRead = async (id?: string) => {
+        setSaveFailed(false)
+        try {
+            const result = id ? await markNotificationAsRead(id) : await markAllNotificationsAsRead()
+            if (!result.success) {
+                setSaveFailed(true)
+                return
+            }
+            setNotifications(prev => prev.map(n => !id || n.id === id ? { ...n, is_read: true } : n))
+        } catch {
+            setSaveFailed(true)
+        }
     }
 
     const handleOpenChange = (open: boolean) => {
         setIsOpen(open)
         if (open) {
-            fetchNotifications() // Refresh when opened
+            setIsLoading(true)
+            setSaveFailed(false)
+            void fetchNotifications()
         }
     }
 
@@ -99,14 +113,14 @@ export function NotificationBell() {
             <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-1rem)] md:w-96 max-h-[80vh] overflow-hidden flex flex-col p-0 border-border/50 shadow-xl rounded-xl">
                 <div className="flex items-center justify-between gap-2 p-3 border-b bg-muted/30">
                     <DropdownMenuLabel className="font-semibold text-lg p-0">{translate("Notificaciones")}</DropdownMenuLabel>
-                    {translate(unreadCount > 0 && (
+                    {translate(unreadCount > 0 && !loadFailed && !isLoading && (
                         <Button
                             variant="ghost"
                             size="sm"
                             className="h-8 text-xs font-medium text-muted-foreground hover:text-primary"
                             onClick={(e) => {
                                 e.preventDefault();
-                                handleMarkAllAsRead();
+                                void markRead()
                             }}
                         >
                             <Check className="mr-1.5 h-3.5 w-3.5" /> {translate(" Marcar leídas")}</Button>
@@ -114,8 +128,21 @@ export function NotificationBell() {
                 </div>
 
                 <div className="overflow-y-auto overflow-x-hidden flex-1 p-2">
+                    {saveFailed && (
+                        <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-navy">
+                            {translate("No se ha podido guardar la lectura. Vuelve a intentarlo.")}
+                        </p>
+                    )}
                     {translate(isLoading ? (
                         <div className="p-4 text-center text-sm text-muted-foreground animate-pulse">{translate("Cargando...")}</div>
+                    ) : loadFailed ? (
+                        <div className="p-3 text-sm">
+                            <p role="alert">{translate("No se han podido cargar las notificaciones.")}</p>
+                            <DropdownMenuItem className="mt-2 min-h-11 cursor-pointer font-semibold underline"
+                                onSelect={event => { event.preventDefault(); setIsLoading(true); void fetchNotifications() }}>
+                                {translate("Volver a intentar")}
+                            </DropdownMenuItem>
+                        </div>
                     ) : notifications.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
                             <Bell className="h-8 w-8 mb-3 opacity-20" />
@@ -133,7 +160,7 @@ export function NotificationBell() {
                                     onClick={(e) => {
                                         if (!notification.is_read) {
                                             e.preventDefault() // Keep open if just marking as read
-                                            handleMarkAsRead(notification.id)
+                                            void markRead(notification.id)
                                         }
                                         if (notification.link_url) {
                                             // Ideally we'd navigate here, but using a Link wrapper is safer for full re-renders if needed.
