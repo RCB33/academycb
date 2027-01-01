@@ -13,7 +13,7 @@ import { academyCashInstructions } from '@/lib/academy-cash-instructions'
 const euros = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n)
 const dateLabel = (date: string) => new Date(date + 'T12:00:00Z').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-function showReviewFeedback(element: HTMLParagraphElement | null) {
+function showReviewFeedback(element: HTMLElement | null) {
   if (!element) return
   element.focus({ preventScroll: true })
   element.scrollIntoView({ block: 'center' })
@@ -38,6 +38,7 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [accepted, setAccepted] = useState(false), [notice, setNotice] = useState('')
   const [equipmentReviewed,setEquipmentReviewed]=useState(false)
   const [savingDraft,setSavingDraft]=useState(false)
+  const [draftConflict,setDraftConflict]=useState<AcademyRequestReviewContext | null>(null)
   let quote: ReturnType<typeof reviewedAcademyQuote> | null = null
   try { quote = reviewedAcademyQuote(context, startDate, chargeEnrollment, chargePlus, Number(monthlyPrice)) } catch { /* Invalid or incomplete date: keep acceptance disabled. */ }
   const historical = pastIncorporation(startDate, today)
@@ -56,10 +57,10 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
       if ('closed' in result && result.closed) setClosed(true)
       return
     }
-    // A newer saved draft must be loaded explicitly, not overwritten with stale edits.
+    // Keep the original revision and all fields until the administrator chooses.
     if(result.context.review_draft?.saved_at!==context.review_draft?.saved_at){
-      const restored=academyReviewInitial(result.context)
-      setContext(result.context);setStartDate(restored.startDate);setChargeEnrollment(restored.chargeEnrollment);setChargePlus(restored.chargePlus);setMonthlyPrice(String(restored.monthlyPrice));setPaymentChoice(restored.paymentChoice);setPriceReason(restored.priceReason);setPaidMonths(restored.paidMonths);setHistoryReviewed(false);setEquipmentReviewed(false);setError('');setReviewMessage('Se ha cargado la revisión guardada más reciente. Comprueba los importes antes de continuar.');return
+      setHistoryReviewed(false);setEquipmentReviewed(false)
+      setDraftConflict(result.context);setError('');setReviewMessage('');return
     }
     const retained = retainedAcademyReviewInput(result.context, startDate, chargeEnrollment, chargePlus)
     setHistoryReviewed(false)
@@ -72,8 +73,23 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
     setReviewMessage('Revisión actualizada. Hemos conservado tus cambios compatibles con la ficha actual. Comprueba el resumen y pulsa «Aceptar plaza y enviar bienvenida» para confirmar. Todavía no se ha enviado ningún correo.')
   }
 
+  function resolveDraftConflict(choice: 'saved' | 'local') {
+    if(!draftConflict||inFlight.current||closed)return
+    const latest=draftConflict
+    if(choice==='saved'){
+      const restored=academyReviewInitial(latest)
+      setStartDate(restored.startDate);setChargeEnrollment(restored.chargeEnrollment);setChargePlus(restored.chargePlus);setMonthlyPrice(String(restored.monthlyPrice));setPaymentChoice(restored.paymentChoice);setPriceReason(restored.priceReason);setPaidMonths(restored.paidMonths)
+      setReviewMessage(latest.review_draft?'Has elegido la revisión guardada más reciente. Comprueba los importes antes de continuar.':'Has elegido volver a los datos de la solicitud actual. Comprueba los importes antes de continuar.')
+    }else{
+      const retained=retainedAcademyReviewInput(latest,startDate,chargeEnrollment,chargePlus)
+      setStartDate(retained.startDate);setChargeEnrollment(retained.chargeEnrollment);setChargePlus(retained.chargePlus)
+      setReviewMessage('Has elegido tus cambios de esta pestaña. Se respetan las fechas y exenciones de la ficha actual. Comprueba los importes y los meses antes de volver a guardar o aceptar; la revisión guardada más reciente no se ha modificado.')
+    }
+    setContext(latest);setDraftConflict(null);setHistoryReviewed(false);setEquipmentReviewed(false);setError('')
+  }
+
   async function refreshReview() {
-    if (inFlight.current) return
+    if (inFlight.current || draftConflict) return
     inFlight.current = true; setBusy(true); setError(''); setReviewMessage('')
     try { await updateReview() }
     catch { setError('No se pudo actualizar la revisión. Conservamos tus cambios; vuelve a intentarlo.') }
@@ -81,7 +97,7 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
   }
 
   async function saveDraft() {
-    if(inFlight.current||closed||!draftValid)return
+    if(inFlight.current||closed||draftConflict||!draftValid)return
     inFlight.current=true;setBusy(true);setSavingDraft(true);setError('');setReviewMessage('')
     try {
       const result=await saveAcademyReviewDraft(r.id,context.revision,draftInput)
@@ -95,7 +111,7 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
   }
 
   async function accept() {
-    if (inFlight.current || closed || !quote || !paymentReviewValid) return
+    if (inFlight.current || closed || draftConflict || !quote || !paymentReviewValid) return
     inFlight.current = true
     setBusy(true); setError(''); setReviewMessage('')
     try {
@@ -152,7 +168,7 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
           {d.equipment && <div className="mt-3 rounded-xl border border-gold/40 bg-amber-50 p-4 text-sm"><strong>Equipación de entrenamiento obligatoria</strong><p className="mt-2">{d.equipment.name}</p>{d.equipment.owns?<p className="mt-2 font-semibold">La familia declara que ya la tiene · 0 € · pendiente de comprobación.</p>:<><p className="mt-2">Talla <strong>{d.equipment.size}</strong> · Número de pie (EU): <strong>{d.equipment.foot_size}</strong></p><p className="mt-1">{euros(d.equipment.price)} · pago único, incluido con el alta.</p><p className="mt-2 text-xs text-slate-600">Comprueba la talla y coordina la entrega con la familia antes de aceptar.</p></>}</div>}
           {r.notes && <p className="mt-3 whitespace-pre-line rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{r.notes}</p>}
         </section>
-        <fieldset disabled={busy} className={`${card} space-y-6 disabled:opacity-70`}>
+        <fieldset disabled={busy || !!draftConflict} className={`${card} space-y-6 disabled:opacity-70`}>
           <div>
             <label htmlFor="review-start-date" className="flex items-center gap-2 font-bold text-navy"><CalendarDays size={18} /> Día de incorporación</label>
             <p className="mt-2 text-sm text-slate-500">Es el día que empieza a entrenar. De él depende la primera cuota.</p>
@@ -214,14 +230,35 @@ export function AcademyRequestReview({ context: initialContext }: { context: Aca
           <p className="mt-3 text-xs leading-relaxed text-slate-500">Enero de 2027 por recuperación de festivos · 1–8 al 100 % · 9–15 al 75 % · 16–22 al 50 % · 23–31 al 25 %. Resto de meses: días 1–7: 100 % · 8–15: 75 % · 16–22: 50 % · 23–fin: 25 %.</p>
         </>}
         {reviewPending && <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm"><strong>Revisión de pagos anteriores obligatoria</strong><p className="mt-2">{historyReviewMessage}</p><p className="mt-2">Completa los meses abonados y confirma la revisión en esta pantalla antes de aceptar. Así se registran esos pagos y se prepara la tarjeta solo para los importes pendientes.</p></div>}
+        {draftConflict && <DraftConflictChoice local={{...draftInput,monthlyPrice}} latest={draftConflict} busy={busy} onChoose={resolveDraftConflict} />}
         {context.review_draft && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-700">Hay una revisión guardada. Comprueba de nuevo los datos y las casillas antes de aceptar.</p>}
-        <button type="button" disabled={busy || closed || !draftValid} onClick={saveDraft} className="mt-6 min-h-12 w-full rounded-xl border border-navy bg-white px-4 py-3 font-bold text-navy disabled:opacity-50">{savingDraft?'Guardando revisión…':'Guardar revisión'}</button>
+        <button type="button" disabled={busy || closed || !!draftConflict || !draftValid} onClick={saveDraft} className="mt-6 min-h-12 w-full rounded-xl border border-navy bg-white px-4 py-3 font-bold text-navy disabled:opacity-50">{savingDraft?'Guardando revisión…':'Guardar revisión'}</button>
         <p className="mt-2 text-center text-xs text-slate-500">Guarda fecha, cuota, forma de pago, matrícula, Plus y meses anotados, sin aceptar ni cobrar.</p>
         {reviewMessage && <p ref={showReviewFeedback} tabIndex={-1} role="status" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">{reviewMessage}</p>}
-        {error && <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700"><p ref={showReviewFeedback} tabIndex={-1} role="alert">{error}</p>{!closed && <button type="button" disabled={busy} onClick={refreshReview} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-red-200 bg-white px-3 font-semibold disabled:opacity-50"><RefreshCw size={16} />Actualizar revisión sin perder cambios</button>}</div>}
-        <button type="button" disabled={busy || closed || !quote || !paymentReviewValid} onClick={accept} className="mt-6 min-h-12 w-full rounded-xl bg-gold px-4 py-3 font-bold text-navy transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50">{busy && !savingDraft ? 'Aceptando plaza…' : 'Aceptar plaza y enviar bienvenida'}</button>
+        {error && <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700"><p ref={showReviewFeedback} tabIndex={-1} role="alert">{error}</p>{!closed && !draftConflict && <button type="button" disabled={busy} onClick={refreshReview} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-red-200 bg-white px-3 font-semibold disabled:opacity-50"><RefreshCw size={16} />Actualizar revisión y comprobar cambios</button>}</div>}
+        <button type="button" disabled={busy || closed || !!draftConflict || !quote || !paymentReviewValid} onClick={accept} className="mt-6 min-h-12 w-full rounded-xl bg-gold px-4 py-3 font-bold text-navy transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50">{busy && !savingDraft ? 'Aceptando plaza…' : 'Aceptar plaza y enviar bienvenida'}</button>
         <p className="mt-3 text-center text-xs leading-relaxed text-slate-500">Se vincula el jugador, se registran los pagos en efectivo que has confirmado y se crean los recibos pendientes. La familia recibe el resumen revisado.</p>
       </section>
     </div>}
   </div>
+}
+
+function DraftConflictChoice({local,latest,busy,onChoose}:{local:Omit<ReturnType<typeof academyReviewInitial>,'monthlyPrice'> & {monthlyPrice:string};latest:AcademyRequestReviewContext;busy:boolean;onChoose:(choice:'saved'|'local')=>void}) {
+  const saved=academyReviewInitial(latest)
+  const details=(title:string,value:typeof local)=> <div className="min-w-0 rounded-lg border border-amber-200 bg-white p-3"><h4 className="font-bold">{title}</h4><dl className="mt-2 space-y-1 break-words text-xs">
+    <div><dt className="font-semibold">Incorporación</dt><dd>{value.startDate || 'Sin fecha'}</dd></div>
+    <div><dt className="font-semibold">Cuota mensual (€)</dt><dd>{value.monthlyPrice || 'Sin importe'}</dd></div>
+    <div><dt className="font-semibold">Forma de pago</dt><dd>{value.paymentChoice==='cash'?'Efectivo':'Tarjeta · Stripe'}</dd></div>
+    <div><dt className="font-semibold">Cobrar matrícula / Plus</dt><dd>{value.chargeEnrollment?'Sí':'No'} / {value.chargePlus?'Sí':'No'}</dd></div>
+    <div><dt className="font-semibold">Motivo de cuota</dt><dd className="whitespace-pre-wrap">{value.priceReason || 'Sin motivo'}</dd></div>
+    <div><dt className="font-semibold">Meses anotados</dt><dd>{value.paidMonths.length?value.paidMonths.map(p=><div key={p.month}>{p.month} · {p.paid_date || 'Sin fecha de pago'}</div>):'Ninguno'}</dd></div>
+  </dl></div>
+  return <section role="alert" ref={showReviewFeedback} tabIndex={-1} className="mt-5 space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+    <h3 className="font-bold">Hay otra versión de esta revisión</h3>
+    <p>{latest.review_draft?'Se ha guardado otra revisión desde que abriste esta pestaña.':'La revisión guardada ya no está disponible.'} No hemos descartado tus cambios ni sustituido la revisión guardada. Elige qué versión usar antes de continuar.</p>
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">{details('Tus cambios de esta pestaña',local)}{details(latest.review_draft?'Revisión guardada más reciente':'Datos actuales de la solicitud',{...saved,monthlyPrice:String(saved.monthlyPrice)})}</div>
+    <p className="text-xs">Si conservas tus cambios, se ajustarán las fechas y exenciones incompatibles con la ficha actual. Elegir una versión no guarda ni acepta la plaza. Después podrás guardar la revisión o aceptar tras comprobar los datos.</p>
+    <button type="button" disabled={busy} onClick={()=>onChoose('local')} className="min-h-12 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 font-semibold disabled:opacity-50">Conservar mis cambios</button>
+    <button type="button" disabled={busy} onClick={()=>onChoose('saved')} className="min-h-12 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 font-semibold disabled:opacity-50">{latest.review_draft?'Cargar revisión guardada y descartar mis cambios':'Cargar datos actuales y descartar mis cambios'}</button>
+  </section>
 }
