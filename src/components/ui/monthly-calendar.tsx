@@ -21,6 +21,11 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
+// Match the Madrid time shown in the event dialog even on devices abroad.
+const madridDay = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'
+})
+
 export interface CalendarEvent {
     id: string
     title: string
@@ -43,7 +48,8 @@ interface MonthlyCalendarProps {
 export function MonthlyCalendar({ events, onDateClick, onEventClick }: MonthlyCalendarProps) {
     const translate = useT()
 
-    const [currentMonth, setCurrentMonth] = useState(new Date())
+    const today = parseISO(madridDay.format(new Date()))
+    const [currentMonth, setCurrentMonth] = useState(today)
 
     const [selected, setSelected] = useState<CalendarEvent | null>(null)
 
@@ -85,6 +91,13 @@ export function MonthlyCalendar({ events, onDateClick, onEventClick }: MonthlyCa
         const startDate = startOfWeek(monthStart, { weekStartsOn: 1 })
         const endDate = endOfWeek(monthEnd, { weekStartsOn: 1 })
 
+        // Events end at an exclusive instant, often midnight after the last day.
+        const ranges = events.flatMap(event => {
+            const start = parseISO(event.start_date).getTime()
+            const end = parseISO(event.end_date).getTime()
+            if (!Number.isFinite(start) || !Number.isFinite(end)) return []
+            return [{ event, first: madridDay.format(start), last: madridDay.format(Math.max(start, end - 1)) }]
+        })
         const rows = []
         let days = []
         let day = startDate
@@ -95,12 +108,9 @@ export function MonthlyCalendar({ events, onDateClick, onEventClick }: MonthlyCa
                 formattedDate = format(day, 'd')
                 const cloneDay = day
 
-                // Find events for this day
-                const dayStart = cloneDay.getTime()
-                const dayEnd = addDays(cloneDay, 1).getTime()
-                const dayEvents = events.filter((event) =>
-                    parseISO(event.start_date).getTime() < dayEnd && parseISO(event.end_date).getTime() > dayStart
-                )
+                const dayKey = format(cloneDay, 'yyyy-MM-dd')
+                const dayEvents = ranges.filter(({ first, last }) => first <= dayKey && dayKey <= last)
+                    .map(({ event }) => event)
 
                 days.push(
                     <div
@@ -109,14 +119,14 @@ export function MonthlyCalendar({ events, onDateClick, onEventClick }: MonthlyCa
                             "min-h-[100px] md:min-h-[120px] p-1 md:p-2 border border-slate-100 bg-white transition-colors flex flex-col gap-1",
                             !isSameMonth(day, monthStart) && "bg-slate-50 text-slate-400 opacity-50",
                             onDateClick && "cursor-pointer hover:bg-slate-50",
-                            isSameDay(day, new Date()) && "ring-2 ring-inset ring-gold/50 bg-gold/5"
+                            isSameDay(day, today) && "ring-2 ring-inset ring-gold/50 bg-gold/5"
                         )}
                         onClick={() => onDateClick && onDateClick(cloneDay)}
                     >
                         <div className="flex justify-end">
                             <span className={cn(
                                 "text-xs font-medium w-6 h-6 flex items-center justify-center rounded-full",
-                                isSameDay(day, new Date()) ? "bg-navy text-white" : "text-slate-700"
+                                isSameDay(day, today) ? "bg-navy text-white" : "text-slate-700"
                             )}>
                                 {translate(formattedDate)}
                             </span>

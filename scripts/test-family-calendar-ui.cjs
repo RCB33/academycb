@@ -28,19 +28,19 @@ const esbuild = require('esbuild')
   )
   const browser = await chromium.launch()
   try {
-    for (const [device, locale, back, next, close] of [
-      ['iPhone SE', 'es', 'Mes anterior', 'Mes siguiente', 'Cerrar'],
-      ['Pixel 7', 'ca', 'Mes anterior', 'Mes següent', 'Tancar'],
-      ['Desktop Chrome', 'en', 'Previous month', 'Next month', 'Close'],
+    for (const [device, locale, back, next, close, timezoneId] of [
+      ['iPhone SE', 'es', 'Mes anterior', 'Mes siguiente', 'Cerrar', 'Europe/Madrid'],
+      ['Pixel 7', 'ca', 'Mes anterior', 'Mes següent', 'Tancar', 'Atlantic/Canary'],
+      ['Desktop Chrome', 'en', 'Previous month', 'Next month', 'Close', 'Asia/Tokyo'],
     ]) {
       const page = await browser.newPage({
         ...devices[device],
-        timezoneId: 'Europe/Madrid',
+        timezoneId,
         serviceWorkers: 'block',
       })
       const errors = []
       page.on('pageerror', (e) => errors.push(e.message))
-      await page.clock.setFixedTime(new Date('2026-12-29T08:30:00Z'))
+      await page.clock.setFixedTime(new Date('2026-12-31T23:01:00Z'))
       page.setDefaultTimeout(3000)
       await page.route('**/*', (r) =>
         new URL(r.request().url()).origin === 'http://localhost:4215'
@@ -54,6 +54,13 @@ const esbuild = require('esbuild')
       await page.addStyleTag({ content: css.css })
       await page.addScriptTag({ content: bundle.outputFiles[0].text })
       const press = (el) => (devices[device].hasTouch ? el.tap() : el.click())
+      // January in Madrid while it is still December in the Canary Islands.
+      assert.match(await page.locator('h2').first().innerText(), /2027/, timezoneId)
+      assert.equal(await page.locator('span.bg-navy').innerText(), '1', timezoneId)
+      await press(page.getByRole('button', { name: back }))
+      assert.match(await page.locator('h2').first().innerText(), /2026/)
+      const camp = page.locator('[title="Campus de prueba"]')
+      assert.equal(await camp.count(), 7, timezoneId) // Dec 28 to Jan 3 on the December grid
       const training = page.locator('[title^="Entrenamiento"]')
       await training.waitFor()
       await press(training)
@@ -82,8 +89,7 @@ const esbuild = require('esbuild')
       await dialog.waitFor({ state: 'hidden' })
       await press(page.getByRole('button', { name: next }))
       assert.match(await page.locator('h2').first().innerText(), /2027/)
-      const camp = page.locator('[title="Campus de prueba"]')
-      assert.equal(await camp.count(), 11)
+      assert.equal(await camp.count(), 11, timezoneId) // Ends Jan 7, excluding midnight on Jan 8
       await press(camp.last())
       assert.match(await dialog.innerText(), /2026[\s\S]*7.*2027/)
       assert.match(await dialog.innerText(), /campus completo|campus complet|whole camp/)
