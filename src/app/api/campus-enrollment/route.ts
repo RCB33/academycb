@@ -3,7 +3,7 @@ import { enrollmentPaymentLabel } from '@/lib/enrollment-payment';
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCampusOffer } from "@/lib/offering-server";
-import { offerCampusPrice } from "@/lib/offering";
+import { acceptsCampusWeeks, offerCampusPrice } from "@/lib/offering";
 import { z } from "zod";
 import { getFamilyContext } from "@/lib/family-context";
 import { deliverRegistrationEmails } from "@/lib/registration-email";
@@ -86,6 +86,11 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   const d = parsed.data;
+  if (!acceptsCampusWeeks(program, d.weeks))
+    return NextResponse.json(
+      { error: "Una de las semanas seleccionadas ya ha terminado. Recarga y revisa las semanas disponibles." },
+      { status: 409 },
+    );
   if (family && d.email.toLowerCase() !== family.email.toLowerCase())
     return NextResponse.json({ error: "La sesión ha cambiado. Recarga el formulario antes de enviar." }, { status: 409 });
   const details = [

@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript')
 function load(file){const m={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(m,m.exports,require);return m.exports}
-const {academyQuote,firstMonthPercent,offerCampusPrice,offerTournamentQuote,campusProgramSchema,planSchema}=load('src/lib/offering.ts')
+const {academyQuote,firstMonthPercent,campusAvailability,acceptsCampusWeeks,offerCampusPrice,offerTournamentQuote,campusProgramSchema,planSchema}=load('src/lib/offering.ts')
 const plan={id:'fixture',name:'Academia',description:'',sessions_per_week:1,price:75,enrollment_fee:30,season_start:'2026-09-15',season_end:'2027-05-31',is_active:true,updated_at:''}
 for(const [day,pct] of [[1,100],[7,100],[8,75],[15,75],[16,50],[22,50],[23,25],[30,25]]){
  const date=`2026-11-${String(day).padStart(2,'0')}`;assert.equal(firstMonthPercent(date),pct)
@@ -23,6 +23,20 @@ assert.equal(academyQuote({...plan,price:75.01},'2027-05-23',false).first_month,
 assert.throws(()=>academyQuote(plan,'2027-06-01',false));assert.throws(()=>academyQuote(plan,'2026-09-14',false));assert.throws(()=>firstMonthPercent('2027-02-31'))
 assert.equal(planSchema.safeParse({...plan,price:75.001}).success,false)
 const campus={weeks:[{id:'1',label:'A',dates:['2026-12-22'],price:89},{id:'2',label:'B',dates:['2026-12-28'],price:99},{id:'3',label:'C',dates:['2027-01-04'],price:89}],pack_price:197,birth_from:2013,birth_to:2022,sibling_discount:5,daily_schedule:[['09:00','Llegada']],keeper_training:'09:15',keeper_games:'11:15'}
+const winter={...campus,weeks:campus.weeks.map((week,i)=>({...week,dates:[['2026-12-24'],['2026-12-31'],['2027-01-07','2027-01-04','2027-01-05']][i]}))}
+const open=instant=>campusAvailability(winter,new Date(instant))
+assert.equal(open('2026-12-24T22:59Z').pack,true)
+assert.equal(open('2026-12-24T23:00Z').pack,false)
+assert.deepEqual(open('2026-12-31T22:59Z').weeks.map(w=>w.id),['2','3'])
+const january=new Date('2026-12-31T23:00Z')
+assert.deepEqual(campusAvailability(winter,january).weeks.map(w=>w.id),['3'])
+assert.equal(acceptsCampusWeeks(winter,['1','2','3'],january),false)
+assert.equal(acceptsCampusWeeks(winter,['2'],january),false)
+assert.equal(acceptsCampusWeeks(winter,['3'],january),true)
+assert.equal(offerCampusPrice(['3'],winter),89)
+assert.equal(open('2027-01-07T22:59Z').weeks.length,1)
+assert.equal(open('2027-01-07T23:00Z').weeks.length,0)
+assert.equal(offerCampusPrice(['1','2','3'],winter),197) // unchanged for staff
 assert.equal(offerCampusPrice(['1','3'],campus),178);assert.equal(offerCampusPrice(['1','2','3'],campus),197)
 assert.equal(offerCampusPrice(['1'],{...campus,weeks:campus.weeks.map(w=>({...w,price:110}))}),110)
 assert.throws(()=>offerCampusPrice(['1','1'],campus));assert.throws(()=>offerCampusPrice(['4'],campus))

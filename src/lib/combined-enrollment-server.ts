@@ -6,7 +6,7 @@ import { enrollmentSchema } from '@/lib/enrollment'
 import { campusRegistrationSchemaFor, CAMPUS_VERSION } from '@/lib/campus-registration'
 import { tournamentRegistrationSchemaFor } from '@/lib/christmas-tournaments'
 import { academySelection, getCampusOffer, getTournamentOffer } from '@/lib/offering-server'
-import { offerCampusPrice, offerTournamentQuote } from '@/lib/offering'
+import { acceptsCampusWeeks, offerCampusPrice, offerTournamentQuote } from '@/lib/offering'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getFamilyContext } from '@/lib/family-context'
 import { deliverRegistrationEmails } from '@/lib/registration-email'
@@ -52,6 +52,7 @@ export async function submitCombinedEnrollment(input:unknown) {
                 if(!campus||campus.end_date<new Date().toISOString().slice(0,10)) throw Error('Esta edición de campus ya no admite solicitudes.')
                 if(selection.offer_version!==campus.updated_at) throw Error('El programa del campus ha cambiado. Recarga y revisa tu selección.')
                 const c=campusRegistrationSchemaFor(campus.public_program.birth_from,campus.public_program.birth_to).parse({...child.campus,...base,website:d.website,privacy_consent:d.privacy_consent})
+                if(!acceptsCampusWeeks(campus.public_program,c.weeks)) throw Error('Una de las semanas seleccionadas ya ha terminado. Recarga y revisa las semanas disponibles.')
                 const details={...c,quoted_amount:offerCampusPrice(c.weeks,campus.public_program),offer_version:campus.updated_at,program_snapshot:campus.public_program,schedule:campus.schedule,location:campus.location}
                 enrollments.push({...base,id:randomUUID(),service:'campus',activity_id:campus.id,activity_name:campus.name,academy_details:null,campus_details:details,notes:[d.notes,`Formulario: ${CAMPUS_VERSION}\nEquipo: ${c.team} · Modalidad: ${c.role}\nSemanas: ${campus.public_program.weeks.filter(w=>c.weeks.includes(w.id)).map(w=>w.label).join('; ')}\nTarifa base: ${details.quoted_amount} €\nForma de pago: ${enrollmentPaymentLabel(c.payment_choice)}\nAlergias: ${c.allergies}\nTarjeta sanitaria: ${c.health_card}\nAutoriza asistencia médica: ${c.medical_consent}\nAutoriza imágenes: ${c.image_consent}\nSegundo hermano: ${c.sibling?c.sibling_name:'No'}\nTalla: ${c.size}\nPreferencias: ${c.preferences}\nMotivo: ${c.reason}\nExpectativas: ${c.expectations}\nAcepta pago, privacidad, salud y participación: Sí. Plaza y pago pendientes.`].filter(Boolean).join('\n')})
             }

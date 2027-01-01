@@ -19,10 +19,12 @@ function load(file){if(cache[file])return cache[file];const m={exports:{}};new F
  return require(name)
 });return cache[file]=m.exports}
 ;(async()=>{
+ const {mock}=require('node:test')
+ mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-20T12:00Z')})
  const {combinedQuote,combinedFormData}=load('src/lib/combined-enrollment.ts')
  const {birthDateValue}=load('src/components/ui/birth-date-input.tsx')
  assert.equal(birthDateValue('2016','2','29'),'2016-02-29');assert.equal(birthDateValue('2017','2','29'),'');assert.equal(birthDateValue('2016','4','31'),'');assert.equal(birthDateValue('2016','4',''),'')
- campus={id:'33333333-3333-4333-8333-333333333333',name:'Campus Navidad',updated_at:'c',end_date:'2027-01-07',schedule:'9–13',location:'Campo',public_program:{weeks:[{id:'1',label:'A',price:89},{id:'2',label:'B',price:99},{id:'3',label:'C',price:89}],pack_price:197,birth_from:2013,birth_to:2022,sibling_discount:5}}
+ campus={id:'33333333-3333-4333-8333-333333333333',name:'Campus Navidad',updated_at:'c',end_date:'2027-01-07',schedule:'9–13',location:'Campo',public_program:{weeks:[{id:'1',label:'A',dates:['2026-12-24'],price:89},{id:'2',label:'B',dates:['2026-12-31'],price:99},{id:'3',label:'C',dates:['2027-01-07'],price:89}],pack_price:197,birth_from:2013,birth_to:2022,sibling_discount:5}}
  catalog={version:'t',events:['231','champions','costa-brava'].map(id=>({id,name:id,date:'Diciembre',categories:['S10']})),prices:[65,120,165],kit_price:55}
  const a={plan_id:plan.id,group_id:group,start_date:'2026-11-20',plus:'yes',offer_version:'a',payment_choice:'cash',equipment_ack:'yes',equipment_owns:'no',equipment_size:'S',equipment_foot_size:'34'}
  const c={payment_choice:'cash',campus_id:campus.id,offer_version:'c',team:'Sin equipo',role:'Jugador de campo',allergies:'Ninguna',health_card:'QA',medical_consent:'Sí',weeks:['1','2','3'],preferences:'',size:'12',sibling:true,sibling_name:'Hermano QA',image_consent:'No',reason:'Deporte',expectations:'Aprender',payment_consent:true,health_consent:true,terms_consent:true}
@@ -57,5 +59,17 @@ function load(file){if(cache[file])return cache[file];const m={exports:{}};new F
  assert.equal(saved.length,before)
  family=null;res=await submit({...payload,children:[{...child,tournament:undefined}]});assert.equal(res.success,false)
  res=await submit({...payload,children:[{...child,tournament:undefined,campus:undefined}]});assert.equal(res.success,true)
+ mock.timers.setTime(Date.parse('2027-01-01T10:00Z'))
+ const count=saved.length, mail=delivered.length
+ const request=weeks=>submit({...payload,children:[{...child,tournament:undefined,academy:undefined,campus:{...c,weeks,size:weeks.length===3?'12':''}}]})
+ for(const weeks of [['1'],['2'],['2','3'],['1','2','3']]){
+   const result=await request(weeks)
+   assert.equal(result.success,false)
+   assert.match(result.error,/ya ha terminado/)
+ }
+ assert.equal(saved.length,count);assert.equal(delivered.length,mail)
+ assert.equal((await request(['3'])).success,true)
+ assert.equal(saved.at(-1).args.players[0].enrollments[0].campus_details.quoted_amount,89)
+ mock.timers.reset()
  console.log('PASS: complete birth dates, combined totals, installments separate, pack prices, form arrays, verified ownership, anonymous academy/campus, all validation before save, email queues mocked. No network or emails.')
 })().catch(e=>{console.error(e);process.exitCode=1})

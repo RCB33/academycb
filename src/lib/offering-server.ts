@@ -3,7 +3,7 @@ import { academyPaymentMessage } from '@/lib/enrollment-payment'
 import { stripeCheckoutMode } from '@/lib/stripe-availability'
 import { createHash } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { academyQuote, academyEquipmentSelection, campusOfferSchema, groupSchema, planSchema, tournamentProgramSchema, type AcademyOffer, type CampusOffer, type TournamentOffer } from '@/lib/offering'
+import { academyQuote, academyEquipmentSelection, campusAvailability, campusOfferSchema, groupSchema, planSchema, tournamentProgramSchema, type AcademyOffer, type CampusOffer, type TournamentOffer } from '@/lib/offering'
 
 // Explicit projections: public consumers never receive staff, families or bank secrets.
 export const groupColumns='id,name,schedule,category_id,max_players,status,public_offer,updated_at'
@@ -34,7 +34,7 @@ export async function getCampusOffers(includeUnpublished=false):Promise<CampusOf
   return (data||[]).filter(c=>includeUnpublished||c.status==='published').map(c=>({...campusOfferSchema.parse(c),id:c.id,updated_at:c.updated_at}))
 }
 export async function getCampusOffer(id?:string) {
-  const campuses=await getCampusOffers()
+  const campuses=(await getCampusOffers()).filter(c => campusAvailability(c.public_program).weeks.length > 0)
   return id?campuses.find(c=>c.id===id):campuses.find(c=>c.end_date>=new Date().toISOString().slice(0,10))
 }
 export async function getTournamentOffer():Promise<TournamentOffer> {

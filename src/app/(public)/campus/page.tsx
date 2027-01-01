@@ -1,3 +1,4 @@
+import { campusAvailability } from '@/lib/offering'
 import { getCampusOffers } from '@/lib/offering-server'
 
 import { getT } from '@/lib/i18n/server'
@@ -64,9 +65,10 @@ export default async function CampusPage() {
         .gte('end_date', new Date().toISOString().slice(0, 10))
         .order('start_date')
 
-    const programs=(await getCampusOffers()).filter(c=>c.end_date>=new Date().toISOString().slice(0,10))
+    const published=await getCampusOffers()
+    const programs=published.filter(c=>campusAvailability(c.public_program).weeks.length>0)
     const winterDay=programs[0]?.public_program.daily_schedule||[]
-    const campuses = (data || []).filter(c=>!programs.some(p=>p.id===c.id))
+    const campuses = (data || []).filter(c=>!published.some(p=>p.id===c.id))
     const firstCampus = campuses[0]
 
     return (

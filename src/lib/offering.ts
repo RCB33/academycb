@@ -82,6 +82,22 @@ export function academyQuote(plan:AcademyPlan,startDate:string,plus:boolean,equi
   }
   return {percent,first_month,monthly_price:plan.price,enrollment_fee:plan.enrollment_fee,plus:plus?50:0,equipment:equipmentPrice,first_total:Math.round((first_month+plan.enrollment_fee+(plus?50:0)+equipmentPrice)*100)/100,remaining,season_end:plan.season_end,payment_day:1,follow_up_day:5}
 }
+// Only new family applications are date-limited. Keep the original program for
+// historical prices, staff revisions and snapshots of submitted applications.
+const campusCalendar = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'
+})
+export function campusAvailability(program: Pick<CampusProgram, 'weeks'>, now = new Date()) {
+  const today = campusCalendar.format(now)
+  const weeks = program.weeks.filter(week => week.dates.some(date => date >= today))
+  return { weeks, pack: weeks.length === program.weeks.length && weeks.length > 0 }
+}
+
+export function acceptsCampusWeeks(program: Pick<CampusProgram, 'weeks'>, selected: readonly string[], now = new Date()) {
+  const { weeks } = campusAvailability(program, now)
+  return selected.length > 0 && selected.every(id => weeks.some(week => week.id === id))
+}
+
 export function offerCampusPrice(weeks:readonly string[],program:Pick<CampusProgram,'weeks'|'pack_price'>) {
   if(!weeks.length||new Set(weeks).size!==weeks.length||weeks.some(id=>!program.weeks.some(w=>w.id===id))) throw new Error('Selecciona semanas disponibles.')
   return weeks.length===program.weeks.length?program.pack_price:Math.round(program.weeks.filter(w=>weeks.includes(w.id)).reduce((n,w)=>n+w.price,0)*100)/100

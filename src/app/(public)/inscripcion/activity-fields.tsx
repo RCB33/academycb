@@ -3,7 +3,7 @@ import { DraftInput, DraftSelect, DraftScope, useDraftState } from '@/components
 import Link from 'next/link'
 import { EnrollmentPaymentChoice } from './enrollment-payment-choice'
 import { participationTerms } from '@/lib/campus-registration'
-import { offerCampusPrice, offerTournamentQuote, type CampusOffer, type TournamentOffer } from '@/lib/offering'
+import { campusAvailability, offerCampusPrice, offerTournamentQuote, type CampusOffer, type TournamentOffer } from '@/lib/offering'
 
 const cls='mt-2 block min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-navy'
 function Text({name,label,required=true,maxLength=120}:{name:string;label:string;required?:boolean;maxLength?:number}) {return <label className="block text-sm font-semibold">{label}<DraftInput name={name} required={required} maxLength={maxLength} className={cls}/></label>}
@@ -14,15 +14,21 @@ export function CampusFields({prefix,campuses,initialId}:{prefix:string;campuses
  return <section className="space-y-5 rounded-2xl border p-5"><h3 className="text-xl font-bold">Campus</h3><label className="block text-sm font-semibold">Edición<DraftSelect name={`${prefix}campus_id`} className={cls} required value={id} onChange={e=>setId(e.target.value)}><option value="">Elige campus</option>{campuses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</DraftSelect></label>{campus?<DraftScope name={prefix+id}><CampusEdition key={id} prefix={prefix} campus={campus}/></DraftScope>:<p>No hay una edición disponible.</p>}</section>
 }
 function CampusEdition({prefix:p,campus}:{prefix:string;campus:CampusOffer}) {
- const [weeks,setWeeks]=useDraftState<string[]>(p+campus.id+'_weeks', [], values => values.every(value => campus.public_program.weeks.some(w => w.id === value))),[sibling,setSibling]=useDraftState<boolean>(p+campus.id+'_sibling', false)
+ const [savedWeeks,setWeeks]=useDraftState<string[]>(p+campus.id+'_weeks', [], values => values.every(value => campus.public_program.weeks.some(w => w.id === value))),[sibling,setSibling]=useDraftState<boolean>(p+campus.id+'_sibling', false)
  const program=campus.public_program
+ const {weeks:available,pack}=campusAvailability(program)
+ const expired=savedWeeks.some(value=>!available.some(w=>w.id===value))
+ const weeks=expired?[]:savedWeeks
  return <><DraftInput type="hidden" name={p+'offer_version'} value={campus.updated_at}/><p className="text-sm">{campus.schedule} · {campus.location} · Nacidos entre {program.birth_from} y {program.birth_to}.</p>
- <fieldset className="space-y-3"><legend className="font-bold">Semanas</legend>{program.weeks.map(w=><label key={w.id} className="flex gap-3 rounded-xl border p-3"><DraftInput name={p+'weeks'} type="checkbox"
-  data-choice-error={w === program.weeks[0] && !weeks.length ? 'Selecciona al menos una semana de Campus.' : undefined} value={w.id} checked={weeks.includes(w.id)} onChange={e=>setWeeks(e.target.checked?[...weeks,w.id]:weeks.filter(v=>v!==w.id))}/><span>{w.label} · {w.price} €</span></label>)}<button type="button" className="rounded-xl bg-gold p-3 font-bold" onClick={()=>setWeeks(program.weeks.map(w=>w.id))}>Pack completo · {program.pack_price} € · ahorra {(program.weeks.reduce((n,w)=>n+w.price,0)-program.pack_price).toFixed(2)} €</button><p aria-live="polite">Campus: {weeks.length?offerCampusPrice(weeks,program).toFixed(2):'—'} €</p></fieldset>
+ <fieldset className="space-y-3"><legend className="font-bold">Semanas</legend>
+ {expired&&<p role="alert">Tu selección incluye semanas finalizadas. Vuelve a elegir las semanas disponibles.</p>}
+ {available.map(w=><label key={w.id} className="flex gap-3 rounded-xl border p-3"><DraftInput name={p+'weeks'} type="checkbox"
+  data-choice-error={w === available[0] && !weeks.length ? 'Selecciona al menos una semana de Campus.' : undefined} value={w.id} checked={weeks.includes(w.id)} onChange={e=>setWeeks(e.target.checked?[...weeks,w.id]:weeks.filter(v=>v!==w.id))}/><span>{w.label} · {w.price} €</span></label>)}
+ {pack&&<button type="button" className="rounded-xl bg-gold p-3 font-bold" onClick={()=>setWeeks(program.weeks.map(w=>w.id))}>Pack completo · {program.pack_price} € · ahorra {(program.weeks.reduce((n,w)=>n+w.price,0)-program.pack_price).toFixed(2)} €</button>}<p aria-live="polite">Campus: {weeks.length?offerCampusPrice(weeks,program).toFixed(2):'—'} €</p></fieldset>
  <Text name={p+'team'} label="Equipo actual (o Sin equipo)"/><label className="block text-sm font-semibold">Modalidad<DraftSelect name={p+'role'} className={cls}><option>Jugador de campo</option><option>Portero</option></DraftSelect></label>
  <div className="grid gap-4 sm:grid-cols-2"><Text name={p+'allergies'} label="Alergias (o Ninguna)" maxLength={1000}/><Text name={p+'health_card'} label="Tarjeta sanitaria" maxLength={80}/></div><YesNo name={p+'medical_consent'} label="¿Autorizas asistencia médica si es necesaria?"/><label className="flex gap-3 text-sm"><DraftInput name={p+'health_consent'} type="checkbox" required/>Autorizo el tratamiento de datos de salud para atender al jugador durante el campus.</label>
  <label className="flex gap-3 text-sm"><DraftInput name={p+'sibling'} type="checkbox" checked={sibling} onChange={e=>setSibling(e.target.checked)}/>Segundo hermano inscrito: descuento del {program.sibling_discount} %, pendiente de comprobación y no descontado del resumen.</label>{sibling&&<Text name={p+'sibling_name'} label="Nombre del hermano ya inscrito"/>}
- <Text name={p+'preferences'} label="Preferencias (opcional)" required={false} maxLength={1000}/><Text name={p+'size'} label="Talla de sudadera (obligatoria con pack completo)" required={weeks.length===3} maxLength={40}/>
+ <Text name={p+'preferences'} label="Preferencias (opcional)" required={false} maxLength={1000}/>{pack&&<Text name={p+'size'} label="Talla de sudadera (obligatoria con pack completo)" required={weeks.length===3} maxLength={40}/>}
  <p className="text-sm">Las imágenes del campus podrán utilizarse con fines informativos, promocionales y de difusión. Puedes rechazarlo sin impedir la inscripción.</p><YesNo name={p+'image_consent'} label="¿Autorizas este uso de imágenes?"/>
  <Text name={p+'reason'} label="¿Por qué habéis elegido el campus?"/><Text name={p+'expectations'} label="¿Qué esperáis de la experiencia?" maxLength={1000}/>
  <EnrollmentPaymentChoice prefix={p} service="campus"/><p className="text-sm">Recibirás el importe y las instrucciones de tu forma de pago por correo, después de aceptar la plaza.</p><label className="flex gap-3 text-sm"><DraftInput name={p+'payment_consent'} type="checkbox" required/>He leído y acepto las condiciones de pago.</label>

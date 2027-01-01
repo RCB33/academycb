@@ -15,6 +15,7 @@ import {
 import { getFamilyContext } from "@/lib/family-context";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { campusAvailability } from "@/lib/offering";
 import { getCampusOffers } from "@/lib/offering-server";
 import { adminReadAll } from "@/lib/admin-read-all";
 const state: Record<string, string> = {
@@ -104,9 +105,8 @@ export default async function FamilyActivities({
   const one = <T,>(v: T | T[] | null) => (Array.isArray(v) ? v[0] : v);
   const name = (id: string) =>
     family.children.find((c) => c.id === id)?.full_name || "Jugador";
-  const today = new Date().toLocaleDateString("en-CA", {
-    timeZone: "Europe/Madrid",
-  });
+  const openCampuses = campuses.map(c => ({ ...c, available: campusAvailability(c.public_program) }))
+    .filter(c => c.available.weeks.length > 0);
   const date = (value: string | null | undefined) => value ? new Date(`${value.slice(0,10)}T12:00:00Z`).toLocaleDateString(translate.locale,{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Madrid'}) : 'Fin por confirmar';
   const activities = [
     ...members.data.map((m) => ({
@@ -260,8 +260,7 @@ export default async function FamilyActivities({
           <CalendarDays size={21} />
           Campus disponibles
         </h2>
-        {campuses
-          .filter((c) => c.end_date >= today)
+        {openCampuses
           .map((c) => (
             <article
               key={c.id}
@@ -270,13 +269,13 @@ export default async function FamilyActivities({
               <div>
                 <h3 className="text-lg font-bold text-navy">{c.name}</h3>
                 <p className="mt-2 text-sm text-slate-500">
-                  {date(c.start_date)} — {date(c.end_date)} · {c.schedule}
+                  {c.available.weeks.map(w => w.label).join(" · ")} · {c.schedule}
                 </p>
                 <p className="mt-1 text-sm text-slate-500">{c.location}</p>
                 <p className="mt-3 text-sm font-semibold">
-                  Desde{" "}
-                  {Math.min(...c.public_program.weeks.map((w) => w.price))} € ·
-                  Pack completo {c.public_program.pack_price} €
+                  {c.available.weeks.length > 1 && "Desde "}
+                  {Math.min(...c.available.weeks.map((w) => w.price))} €
+                  {c.available.pack && <> · Pack completo {c.public_program.pack_price} €</>}
                 </p>
               </div>
               <Link
@@ -287,7 +286,7 @@ export default async function FamilyActivities({
               </Link>
             </article>
           ))}
-        {!campuses.some((c) => c.end_date >= today) && (
+        {!openCampuses.length && (
           <p className="rounded-2xl border bg-white p-6 text-sm text-slate-500">
             Ahora mismo no hay campus abiertos. Las nuevas ediciones aparecerán
             aquí.

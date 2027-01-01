@@ -1,6 +1,7 @@
 import { tournamentPricing } from '@/lib/tournament-pricing'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { campusAvailability } from '@/lib/offering'
 import { getAcademyOffer, getCampusOffers, getTournamentOffer } from '@/lib/offering-server'
 
 import { getT } from '@/lib/i18n/server'
@@ -44,7 +45,7 @@ export default async function InscripcionPage({ searchParams }: { searchParams: 
         </div>
     }
     const [academyOffer, allCampuses, tournaments, family] = await Promise.all([getAcademyOffer(), getCampusOffers(), getTournamentOffer(), getFamilyContext()])
-    const campuses = allCampuses.filter(c => c.end_date >= new Date().toISOString().slice(0, 10))
+    const campuses = allCampuses.filter(c => campusAvailability(c.public_program).weeks.length > 0)
     const familyPlayers = family?.children || []
     const guardian = family ? { full_name: family.guardianName, email: family.email, phone: family.phone } : null
 
