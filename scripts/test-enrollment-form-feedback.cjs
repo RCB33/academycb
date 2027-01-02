@@ -7,6 +7,7 @@ const hooks = {
 }
 const cache={}
 function load(file) { if(cache[file])return cache[file];const m={exports:{}};new Function('module','exports','require',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports,n=>{
+ if(n==='zod')return require(n)
  if(n==='react')return hooks
  if(n==='react/jsx-runtime')return require(n)
  if(n==='next/navigation')return{useRouter:()=>({})}
@@ -23,6 +24,20 @@ function render(){cursor=0;const wrapper=Form(props);return wrapper.props.childr
 const validator=load('src/lib/form-validation.ts')
 function field(label,valid=false,player='Jugador 1') {return{willValidate:true,validity:{valid},validationMessage:'Completa este campo.',getAttribute:()=>label,closest:()=>({getAttribute:()=>player}),focus(o){this.focused=o},scrollIntoView(o){this.scrolled=o}}}
 ;(async()=>{
+ // Browsers accept local email domains and whitespace-only text, the enrollment API does not.
+ for(const [name,value,expected] of [
+   ['email','tutor@example','Escribe un correo electrónico válido.'],
+   ['email','tutor+dos@example.invalid',null],
+   ['guardian_name',' A ','Indica el nombre completo del tutor/a.'],
+   ['player_3_child_name','  ','Indica el nombre completo del jugador.'],
+   ['player_3_child_name','Ál',null],
+   ['guardian_name','x'.repeat(121),'Indica el nombre completo del tutor/a.'],
+ ]) {
+   const el={...field('Campo',true,'Jugador 4'),name,value,type:name==='email'?'email':'text'}
+   const result=validator.invalidFormFields({elements:[el]})
+   assert.equal(result[0]?.message??null,expected)
+   if(expected)assert.equal(result[0].field,el)
+ }
  const samples=[
   ['text','INPUT','valueMissing','Completa este campo.'],
   ['select-one','SELECT','valueMissing','Selecciona una opción.'],

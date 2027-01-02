@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 type FormControl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
 export type InvalidField = { field: FormControl | HTMLAnchorElement; label: string; message: string }
 
@@ -18,6 +20,20 @@ function validationHint(field: FormControl) {
     return 'Revisa el formato de este campo.'
 }
 
+// Match the enrollment API before attempting a submission. Native type=email
+// accepts a local hostname and required text fields can contain just spaces.
+function enrollmentHint(field: FormControl) {
+    const value = field.value?.trim() || ''
+    if (field.type === 'tel' && field.name === 'phone' && field.value !== '' &&
+        !/^\+?[0-9\s()-]{9,20}$/.test(value)) return 'Indica un teléfono válido.'
+    if (field.type === 'email' && field.name === 'email' &&
+        (value.length > 200 || !z.regexes.email.test(value))) return 'Escribe un correo electrónico válido.'
+    if (value.length < 2 || value.length > 120) {
+        if (field.name === 'guardian_name') return 'Indica el nombre completo del tutor/a.'
+        if (/^player_\d+_child_name$/.test(field.name)) return 'Indica el nombre completo del jugador.'
+    }
+}
+
 // Keep native constraints, but provide persistent feedback instead of relying
 // on a mobile browser bubble which may be hidden by the sticky header.
 export function invalidFormFields(form: HTMLFormElement): InvalidField[] {
@@ -31,10 +47,8 @@ export function invalidFormFields(form: HTMLFormElement): InvalidField[] {
             const label = field.closest('[data-player]')?.getAttribute('data-player') || ''
             return [{ field, label, message: choiceError }]
         }
-        // Match enrollmentSchema.phone, including formatted international numbers.
-        const badPhone = field.type === 'tel' && field.name === 'phone' && field.value !== '' &&
-            !/^\+?[0-9\s()-]{9,20}$/.test(field.value.trim())
-        if (!badPhone && field.validity.valid) return []
+        const message = field.validity.valid ? enrollmentHint(field) : validationHint(field)
+        if (!message) return []
         let label = field.getAttribute('aria-label') || ''
         if (!label && field.labels?.[0]) {
             const copy = field.labels[0].cloneNode(true) as HTMLElement
@@ -43,7 +57,7 @@ export function invalidFormFields(form: HTMLFormElement): InvalidField[] {
         }
         const player = field.closest('[data-player]')?.getAttribute('data-player')
         if (player) label = `${player} · ${label}`
-        return [{ field, label: label || field.name || 'Campo obligatorio', message: badPhone ? 'Indica un teléfono válido.' : validationHint(field) }]
+        return [{ field, label: label || field.name || 'Campo obligatorio', message }]
     })
 }
 
